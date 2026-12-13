@@ -1,0 +1,3 @@
+/* Shared window comes directly from frame-studio.css and frame-001.css.
+   Do not add independent navigation, control or poem styles here. */
+#frame-stage {isolation:isolate}

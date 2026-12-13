@@ -1,0 +1,6 @@
+/* Frame 005 artwork only. The actual canonical interface is frame-001.css. */
+#farewell-air{position:absolute;inset:0;width:100%;height:100%;background:transparent;touch-action:pan-y pinch-zoom;cursor:default}
+#farewell-air:focus-visible{outline-offset:-4px}
+#poem-lines p{opacity:0}
+#living-sound:disabled{opacity:.72;cursor:default}
+#living-sound:disabled:hover{color:var(--muted)}

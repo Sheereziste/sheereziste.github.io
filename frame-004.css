@@ -1,0 +1,6 @@
+/* Frame 004: full-viewport spring; the camera protects the droplet field. */
+#living-poem .scene{min-width:0}
+#living-poem #ink{width:100%;height:100%;inset:0;pointer-events:none}
+#living-poem{touch-action:none}
+#living-poem .living-caption,#living-poem .living-actions{touch-action:manipulation}
+#emerging-poem[data-overflow="true"]{touch-action:pan-y pinch-zoom}

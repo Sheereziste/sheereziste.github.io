@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="index,follow">
+<meta name="referrer" content="no-referrer">
+<title>Becoming Clear / زلال شدن — Sheereziste Studio</title>
+<link rel="icon" href="icons/icon.svg">
+<link rel="stylesheet" href="frame-studio.css">
+<link rel="stylesheet" href="frame-001.css">
+<link rel="stylesheet" href="frame-003.css">
+<script defer src="frame-003.config.js"></script>
+<script defer src="frame-studio.js"></script>
+<script defer src="studio-gl.js"></script>
+<script defer src="frame-003-renderer.js"></script>
+<script defer src="frame-003.js"></script>
+<meta name="description" content="Watch rain fall as a storm gives way to clarity. An interactive Persian and English poem by Pouya Hosseini.">
+<link rel="canonical" href="https://sheereziste.github.io/frame-003.html">
+<meta name="author" content="Pouya Hosseini">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sheereziste — شعر زیسته">
+<meta property="og:title" content="Becoming Clear / زلال شدن — Sheereziste Studio">
+<meta property="og:description" content="Watch rain fall as a storm gives way to clarity. An interactive Persian and English poem by Pouya Hosseini.">
+<meta property="og:url" content="https://sheereziste.github.io/frame-003.html">
+<meta property="og:image" content="https://sheereziste.github.io/frame-003-thumb.webp">
+</head>
+<body data-frame-id="3">
+<header class="studio-header">
+  <a href="index.html" class="studio-back" data-en="Sheereziste / Exhibition" data-fa="شعر زیسته / نمایشگاه">Sheereziste / Exhibition</a>
+  <div class="studio-language" role="group" aria-label="Language">
+    <button id="studio-en" type="button" lang="en" aria-pressed="true">EN</button>
+    <button id="studio-fa" type="button" lang="fa" aria-pressed="false">فارسی</button>
+  </div>
+</header>
+<main id="frame-stage">
+<section class="spread" id="living-poem" tabindex="-1" aria-labelledby="living-poem-title">
+        <figure>
+          <div class="scene"><canvas id="atmosphere" aria-hidden="true"></canvas><div id="cloud-touch" aria-hidden="true"></div></div>
+          <figcaption class="living-caption">
+            <strong id="living-poem-title" data-en="003 — Becoming Clear" data-fa="۰۰۳ — زلال شدن">003 — Becoming Clear</strong>
+            <div class="living-actions">
+              <button id="living-sound" type="button" aria-pressed="false" data-label-en="Enable sound" data-label-fa="فعال کردن صدا">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="sound-waves" d="M15 8Q20 12 15 16M18 5Q25 12 18 19"/><path class="sound-muted" d="M16 9L22 15M22 9L16 15"/></svg>
+              </button>
+              <button id="living-reset" type="button" data-label-en="Experience this Frame again" data-label-fa="تجربهٔ دوبارهٔ این قاب">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10A8 8 0 1 1 5 17M4 10V4M4 10H10"/></svg>
+              </button>
+            </div>
+            <p id="journey-hint" class="invitation" aria-live="polite"></p>
+          </figcaption>
+        </figure>
+        <aside id="emerging-poem" aria-label="Poem" data-label-en="Emerging poem" data-label-fa="شعر در حال پدیدار شدن" data-progress="0">
+          <div class="poem-rule" aria-hidden="true"></div>
+          <div id="poem-lines" lang="en" dir="ltr" aria-live="polite"><p id="fragment-one" aria-hidden="true" hidden></p><p id="fragment-two" aria-hidden="true" hidden></p></div>
+          <p id="announcement" class="visually-hidden"></p>
+        </aside>
+        <button id="journey-access" class="visually-hidden" type="button" data-label-en="Perform the next poetic gesture using the keyboard" data-label-fa="انجام اشارهٔ بعدی شعر با صفحه‌کلید">Explore the next gesture</button>
+      </section>
+</main>
+</body>
+</html>
