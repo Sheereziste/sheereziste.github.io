@@ -1,7 +1,7 @@
 // Caches only the bundled public exhibition. A new copy waits for previous tabs to close.
 const scope = self.registration.scope;
 const prefix = "sheereziste:" + scope + ":";
-const cacheName = prefix + "1";
+const cacheName = prefix + "2";
 const files = [
   "index.html",
   "frame-001.html",

@@ -263,8 +263,11 @@ function expandLanguage(open) {
 languageControl.addEventListener("pointerenter", e => {
   if (e.pointerType === "mouse" || e.pointerType === "pen") expandLanguage(true);
 });
-languageControl.addEventListener("pointerleave", () => {
-  if (!languageControl.contains(document.activeElement)) expandLanguage(false);
+languageControl.addEventListener("pointerleave", e => {
+  // Touch pointers leave on release; an explicitly opened menu stays open.
+  if ((e.pointerType === "mouse" || e.pointerType === "pen") &&
+      !languagePinned && !languageControl.contains(document.activeElement))
+    expandLanguage(false);
 });
 languageToggle.onclick = () => {
   // A mouse enters before the click. Pin the hover preview on first press.
@@ -272,7 +275,9 @@ languageToggle.onclick = () => {
   expandLanguage(languagePinned);
 };
 languageControl.addEventListener("focusout", e => {
-  if (!languageControl.contains(e.relatedTarget)) expandLanguage(false);
+  // Mobile Safari may blur a button without focusing the tapped option.
+  // Outside pointerdown and Escape still close the disclosure.
+  if (e.relatedTarget && !languageControl.contains(e.relatedTarget)) expandLanguage(false);
 });
 languageControl.addEventListener("keydown", e => {
   if (["ArrowDown","ArrowUp","ArrowLeft","ArrowRight"].includes(e.key)) {

@@ -80,12 +80,12 @@ html[lang="fa"] .brand-word [lang="en"]{font-size:15px}
 #language-toggle:not([aria-expanded="true"]) svg,#collection-toggle:not([aria-expanded="true"]) svg{animation:gallery-float 5.8s ease-in-out infinite}
 #collection-toggle svg{animation-delay:-2.9s}
 @keyframes gallery-float{0%,100%{translate:0 0}50%{translate:0 -1.7px}}
-#language-options button{width:46px;height:46px;min-height:46px}
+#language-options button{width:46px;height:46px;min-width:46px;min-height:46px;flex:0 0 46px;touch-action:manipulation}
 @media(prefers-reduced-motion:reduce){#language-toggle svg,#collection-toggle svg{animation:none}}
 .symbol-accent{stroke:var(--accent)}
 #language-toggle .globe-symbol{transform-origin:16px 16px;transition:transform 600ms ease}
 #language-toggle:hover .globe-symbol,#language-toggle[aria-expanded="true"] .globe-symbol{transform:rotate(-12deg)}
-#language-options{position:absolute;top:100%;right:0;display:flex;gap:6px;justify-content:center;padding-top:8px;pointer-events:none;visibility:hidden;opacity:0;transform:translateY(-8px);transition:visibility 0s linear 350ms,opacity 250ms ease,transform 350ms cubic-bezier(.2,.75,.2,1)}
+#language-options{position:absolute;top:100%;right:0;width:max-content;display:flex;gap:6px;justify-content:center;padding-top:8px;pointer-events:none;visibility:hidden;opacity:0;transform:translateY(-8px);transition:visibility 0s linear 350ms,opacity 250ms ease,transform 350ms cubic-bezier(.2,.75,.2,1)}
 html[lang="fa"] #language-options{left:0;right:auto}
 #language-options button{font:14px/1 var(--serif);background:var(--paper);background:color-mix(in srgb,var(--paper) 83%,transparent);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 #language-options button[lang="fa"]{font:16px/1 V,sans-serif}
