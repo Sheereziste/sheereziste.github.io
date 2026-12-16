@@ -254,3 +254,19 @@ html[lang="en"] #living-poem .poem-rule{margin-inline-start:0;margin-inline-end:
 
 /* Programmatically focused artwork is not a keyboard control. */
 #living-poem[tabindex="-1"]:focus,#living-poem canvas[tabindex="-1"]:focus{outline:none}
+
+/* Frame 001: quiet paper above the sun and waves, with fixed dark ink. */
+@media(orientation:portrait){
+ body:is([data-frame-id="1"],[data-frame-id="001"]) #living-poem #emerging-poem{
+ top:max(calc(78px + env(safe-area-inset-top,0px)),13dvh);
+ bottom:auto;left:5vw;right:5vw;width:90vw;
+ max-height:18dvh;padding:2px 6px;
+ }
+ body:is([data-frame-id="1"],[data-frame-id="001"]) #living-poem #poem-lines{
+ font-size:clamp(12px,1.8dvh,17px);line-height:1.32;text-align:center;
+ }
+ body:is([data-frame-id="1"],[data-frame-id="001"]) #living-poem #poem-lines p{
+ color:#20363d;text-shadow:none;margin-bottom:.12em;
+ }
+ body:is([data-frame-id="1"],[data-frame-id="001"]) #living-poem .poem-rule{margin:0 auto 4px}
+}
