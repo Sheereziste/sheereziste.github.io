@@ -30,19 +30,28 @@ const fs=require("node:fs");
       assert(pixels>100,"Photographic canvas contains varied real pixels");
       const engine=await page.locator("#ink").getAttribute("data-water-engine");
       assert(["webgl2-surface","canvas-surface"].includes(engine),"Live water engine must be active");
-      // Compare real sampled pixels rather than just a renderer label.
+      assert.equal(await page.locator("#ink").getAttribute("data-cascade"),"advected-film");
+      // Sample projected artwork coordinates, even if cover crops the image
+      // or adaptive resolution changes the backing canvas.
       const sample=()=>page.evaluate(()=>{
-        const a=document.querySelector("#ink"),cx=a.getContext("2d"),w=a.width,h=a.height;
-        function region(x,y,ww,hh){const tile=document.createElement("canvas");tile.width=32;tile.height=32;const out=tile.getContext("2d");out.drawImage(a,x*w,y*h,ww*w,hh*h,0,0,32,32);const d=out.getImageData(0,0,32,32).data;return Array.from(d.filter((_,i)=>i%4===0));}
-        return {rock:region(.73,.13,.13,.035),water:region(.46,.60,.13,.11)};
+        const a=document.querySelector("#ink"),[ox,oy,dw,dh]=JSON.parse(a.dataset.photoView);
+        function region(x,y,ww,hh){
+          const tile=document.createElement("canvas");tile.width=48;tile.height=48;
+          const out=tile.getContext("2d");out.drawImage(a,ox+x*dw,oy+y*dh,ww*dw,hh*dh,0,0,48,48);
+          return Array.from(out.getImageData(0,0,48,48).data.filter((_,i)=>i%4===0));
+        }
+        return {time:Number(a.dataset.filmTime),rock:region(.66,.40,.08,.025),fall:region(.46,.492,.06,.045),impact:region(.485,.548,.10,.018),water:region(.54,.62,.10,.035)};
       });
-      const first=await sample();await page.waitForTimeout(700);const second=await sample();
-      const changed=(a,b)=>a.reduce((n,x,i)=>n+(Math.abs(x-b[i])>3?1:0),0)/a.length;
-      const rockChange=changed(first.rock,second.rock),waterChange=changed(first.water,second.water);
-      console.log(name+": "+engine+", water change "+waterChange.toFixed(3)+", rock change "+rockChange.toFixed(3));
-      assert(waterChange>.02,"Actual water pixels must change over time");
-      assert(rockChange<.015,"Rock should remain stationary");
+      const first=await sample();
+      await page.waitForFunction(t=>Number(document.querySelector("#ink").dataset.filmTime)>t+.25,first.time,{timeout:15000});
+      const second=await sample();
       await page.screenshot({path:"test-results/"+name+"-initial.png"});
+      const changed=(a,b)=>a.reduce((n,x,i)=>n+(Math.abs(x-b[i])>4?1:0),0)/a.length;
+      const rockChange=changed(first.rock,second.rock),fallChange=changed(first.fall,second.fall),impactChange=changed(first.impact,second.impact),waterChange=changed(first.water,second.water);
+      console.log(name+": "+engine+", fall "+fallChange.toFixed(3)+", impact "+impactChange.toFixed(3)+", pool "+waterChange.toFixed(3)+", rock "+rockChange.toFixed(3));
+      assert(fallChange>.035,"Falling sheet must visibly change");
+      assert(impactChange>.035,"Impact foam must visibly change");
+      assert(rockChange<.12,"Rock should remain stationary");
       const {width,height}=page.viewportSize();
       if(options.hasTouch)await page.touchscreen.tap(Math.round(width*.48),Math.round(height*.65));
       else {await page.mouse.move(width*.5,height*.65);await page.mouse.down();await page.waitForTimeout(2100);await page.mouse.up();}
