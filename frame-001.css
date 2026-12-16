@@ -220,25 +220,17 @@ html[lang="en"] #living-poem .poem-rule{margin-inline-start:0;margin-inline-end:
 }
 
 
-/* Full-screen artwork with compact, high-contrast foreground reading surfaces. */
-#living-poem #emerging-poem,#living-poem .living-caption{
- color:#fff7e6;background:rgba(12,22,28,.86);border-radius:12px;
-}
-#living-poem #emerging-poem{
- top:max(calc(110px + env(safe-area-inset-top,0px)),20%);
- max-height:min(55%,calc(var(--caption-top,85dvh) - max(calc(110px + env(safe-area-inset-top,0px)),20dvh) - 16px));
- width:min(34vw,440px);
-}
-#living-poem #poem-lines,#living-poem .living-caption .invitation,
-#living-poem .living-caption strong,#living-poem .living-actions button{color:#fff7e6}
-#living-poem .poem-rule{background:#ffb19a}
+
+/* Full-bleed artwork; contrast belongs to glyphs, never a panel. */
+#living-poem #emerging-poem,#living-poem .living-caption{background:none;border:0;box-shadow:none;backdrop-filter:none}
+#living-poem #emerging-poem{top:max(calc(110px + env(safe-area-inset-top,0px)),20%);max-height:min(45%,calc(var(--caption-top,85dvh) - max(calc(110px + env(safe-area-inset-top,0px)),20dvh) - 16px))}
+#living-poem :is(#poem-lines p,.living-caption strong,.living-caption .invitation,.living-actions button){color:#fff7e6;text-shadow:0 1px 2px #081c22,0 0 3px #081c22}
+#living-poem [data-tone="ink"]{color:#081c22;text-shadow:0 1px 2px #fff7e6,0 0 3px #fff7e6}
+#living-poem [data-tone="ivory"]{color:#fff7e6;text-shadow:0 1px 2px #081c22,0 0 3px #081c22}
+#living-poem .living-actions svg{filter:drop-shadow(0 1px 1px #081c22)}
+#living-poem .living-actions [data-tone="ink"] svg{filter:drop-shadow(0 1px 1px #fff7e6)}
 @media(orientation:portrait){
- #living-poem #emerging-poem{
-  top:max(calc(120px + env(safe-area-inset-top,0px)),22dvh);
-  inset-inline-start:7vw;width:86vw;
-  max-height:min(34dvh,calc(var(--caption-top,80dvh) - max(calc(120px + env(safe-area-inset-top,0px)),22dvh) - 16px));
-  padding:10px 14px;
- }
+ #living-poem #emerging-poem{top:max(calc(120px + env(safe-area-inset-top,0px)),22dvh);max-height:min(34dvh,calc(var(--caption-top,80dvh) - max(calc(120px + env(safe-area-inset-top,0px)),22dvh) - 16px))}
 }
 @media(orientation:landscape) and (max-height:600px){
  #living-poem #emerging-poem{top:max(76px,20dvh);max-height:calc(var(--caption-top,70dvh) - max(76px,20dvh) - 12px)}
