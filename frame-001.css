@@ -251,3 +251,6 @@ html[lang="en"] #living-poem .poem-rule{margin-inline-start:0;margin-inline-end:
  left:5vw;right:auto;width:48vw;max-height:28dvh;padding:6px 8px;
  }
 }
+
+/* Programmatically focused artwork is not a keyboard control. */
+#living-poem[tabindex="-1"]:focus,#living-poem canvas[tabindex="-1"]:focus{outline:none}
