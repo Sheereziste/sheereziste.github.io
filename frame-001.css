@@ -271,9 +271,13 @@ html[lang="en"] #living-poem .poem-rule{margin-inline-start:0;margin-inline-end:
  body:is([data-frame-id="1"],[data-frame-id="001"]) #living-poem .poem-rule{margin:0 auto 4px}
 }
 
-/* Frame 001 portrait artwork uses a quiet, theme-dependent sky. */
-@media (orientation:portrait) and (prefers-color-scheme:dark){
- body:is([data-frame-id="1"],[data-frame-id="001"]) #living-poem #poem-lines p{
-  color:#fff7e6;text-shadow:0 1px 2px #081c22,0 0 4px #081c22;
- }
+/* Frame 001 is a daylight artwork in both system appearances. */
+body:is([data-frame-id="1"],[data-frame-id="001"]){
+ color-scheme:light;--bg:#f6f1e7;--ink:#172b32;--muted:#625e56;--accent:#ab3921;--line:#c8bfb0;--paper:#f6f1e7;
+}
+body:is([data-frame-id="1"],[data-frame-id="001"]) #living-poem{
+ --bg:#f6f1e7;--ink:#172b32;--muted:#625e56;--accent:#ab3921;--paper:#f6f1e7;
+}
+body:is([data-frame-id="1"],[data-frame-id="001"]) #living-poem #poem-lines p{
+ color:#20363d;text-shadow:0 1px 2px #f6f1e7;margin-bottom:.12em;
 }
