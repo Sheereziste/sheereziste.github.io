@@ -235,3 +235,19 @@ html[lang="en"] #living-poem .poem-rule{margin-inline-start:0;margin-inline-end:
 @media(orientation:landscape) and (max-height:600px){
  #living-poem #emerging-poem{top:max(76px,20dvh);max-height:calc(var(--caption-top,70dvh) - max(76px,20dvh) - 12px)}
 }
+
+/* Composition-specific placement on portrait displays. */
+@media(orientation:portrait){
+ body[data-frame-id="1"] #living-poem #emerging-poem,
+ body[data-frame-id="001"] #living-poem #emerging-poem{
+ top:auto;bottom:calc(100% - var(--caption-top,85dvh) + 12px);
+ max-height:19dvh;padding:4px 8px;
+ }
+ body[data-frame-id="1"] #living-poem #poem-lines,
+ body[data-frame-id="001"] #living-poem #poem-lines{font-size:clamp(13px,1.9dvh,18px);line-height:1.45}
+ body[data-frame-id="3"] #living-poem #emerging-poem,
+ body[data-frame-id="003"] #living-poem #emerging-poem{
+ top:max(calc(105px + env(safe-area-inset-top,0px)),19dvh);
+ left:5vw;right:auto;width:48vw;max-height:28dvh;padding:6px 8px;
+ }
+}
