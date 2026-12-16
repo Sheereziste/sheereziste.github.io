@@ -514,7 +514,7 @@ const photo=new Image(),plate=makeCanvas(1500,2000),pc=plate.getContext("2d");
 const backdrop=makeCanvas(300,400),bgc=backdrop.getContext("2d");
 const waterLayer=makeCanvas(PW,PH),wc=waterLayer.getContext("2d");
 const mask=makeCanvas(PW,PH),mc=mask.getContext("2d",{willReadFrequently:true});
-let waterOutline,maskData,liveWater=null,cpuWater=null;
+let waterOutline,maskData,liveWater=null,cpuWater=null,fallFilm=null;
 const sheetMask=makeCanvas(PW,PH),sc=sheetMask.getContext("2d");
 let flowClock=0;
 function configureWater(){
@@ -607,7 +607,10 @@ photo.onload=()=>{
   pc.putImageData(pixels,0,0);}
   bgc.filter="blur(12px)";bgc.drawImage(plate,-16,-16,332,432);bgc.filter="none";
   bgc.fillStyle="rgba(9,24,24,.34)";bgc.fillRect(0,0,300,400);
-  if(fullArtwork&&typeof studioGL==="function")liveWater=createLiveWater(photo,mask,sheetMask);
+  if(fullArtwork){
+   fallFilm=createFallFilm(photo);
+   if(typeof studioGL==="function")liveWater=createLiveWater(photo,mask,sheetMask);
+  }
   photoReady=true;previewPending=true;if(!active)render();
  }catch{photoFailed=true;if(!active)render()}
 };
@@ -755,6 +758,94 @@ function createCPUWater(source,waterMask,fallMask){
   cx.putImageData(out,0,0);return layer;
  }};
 }
+
+/* High-resolution local waterfall compositor. A falling sheet is transported
+   along its curved gravitational trajectory; the impact has its own moving
+   foam field. Only this small region is recomputed each paint. */
+function createFallFilm(source){
+ const X=300,Y=748,WW=440,HH=310,quality=1.5;
+ const w=Math.round(WW*quality),h=Math.round(HH*quality);
+ const tex=makeCanvas(w,h),cx=tex.getContext("2d",{willReadFrequently:true});
+ const sourceW=source.naturalWidth,sourceH=source.naturalHeight;
+ cx.drawImage(source,X/941*sourceW,Y/1672*sourceH,WW/941*sourceW,HH/1672*sourceH,0,0,w,h);
+ const original=cx.getImageData(0,0,w,h).data;
+ const out=cx.createImageData(w,h),dst=out.data;
+ const smooth=(a,b,x)=>{const u=clamp((x-a)/(b-a),0,1);return u*u*(3-2*u)};
+ // Fine, continuous 2-D noise tile. Moving through it gives coherent fluid
+ // structures rather than independently flickering pixels.
+ const N=256,table=new Float32Array(N*N),random=rng(41177);
+ for(let j=0;j<table.length;j++)table[j]=random();
+ function grain(x,y){
+  const ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy;
+  const a=iy&255,b=(iy+1)&255,l=ix&255,r=(ix+1)&255;
+  return mix(mix(table[a*N+l],table[a*N+r],u),mix(table[b*N+l],table[b*N+r],u),v);
+ }
+ const pixels=[];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const px=X+x/quality,py=Y+y/quality;
+  const t=clamp((py-775)/151,0,1);
+  // Center follows the visible curved sheet, not a straight vertical stripe.
+  const center=429+68*Math.pow(t,.83),width=24+13*t+7*t*t;
+  const lateral=(px-center)/width;
+  const stream=(1-smooth(.70,1.30,Math.abs(lateral)))*smooth(766,785,py)*(1-smooth(921,947,py));
+  const ax=(px-503)/139,ay=(py-932)/36,rr=Math.hypot(ax,ay);
+  const impact=(1-smooth(.47,1.02,rr))*smooth(893,910,py);
+  if(stream<.008&&impact<.008)continue;
+  const k=(y*w+x)*4;
+  // Travel time from an accelerating fall; features pass every point only
+  // once and reach the splash, with no sinusoidal up-and-down motion.
+  const travel=(Math.sqrt(.34*.34+2*2.9*t)-.34)/2.9;
+  pixels.push({k,x,y,px,py,t,lateral,stream,impact,ax,ay,rr,travel});
+ }
+ let previous=-Infinity;
+ return {draw(time,clock,pressure,release){
+  if(time<previous)previous=-Infinity;
+  if(time-previous<1/55)return tex;
+  previous=time;
+  const strength=clamp(1+.55*release-.30*pressure,.65,1.65);
+  for(const p of pixels){
+   const {k,x,y,t,lateral,stream,impact,ax,ay,rr,travel}=p;
+   // Advect stretched turbulence downstream in travel-time coordinates.
+   const u=lateral*24+grain(lateral*8,travel*9-clock*3)*1.8;
+   const v=travel*57-clock*49;
+   const broad=grain(u,v),fine=grain(u*2.8+71,v*1.7),filament=grain(u*5.2+15,v*.72+53);
+   const detail=.48*broad+.32*fine+.20*filament;
+   const bright=Math.pow(clamp((detail-.24)/.76,0,1),2.1);
+   const ribbon=smooth(.37,.75,detail)*(.65+.35*grain(u*1.1,v*.42));
+   const wobble=(grain(u*.37,v*.49)-.5)*5.5;
+   // Bilinear sample along the falling arc; preserve original photographic
+   // color and texture while replacing its frozen luminance distribution.
+   const sy=clamp(y+(broad-.5)*(7+11*t),0,h-2),sx=clamp(x+wobble,0,w-2);
+   const ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy,j=(iy*w+ix)*4;
+   const shade=.34+.29*detail;
+   const glass=.14+bright*.78+ribbon*.33;
+   // Impact foam is continuously born, spreads radially and dissolves.
+   const theta=Math.atan2(ay,ax),radial=rr*20-clock*15;
+   const foam1=grain(Math.cos(theta)*11+rr*3,radial);
+   const foam2=grain(Math.sin(theta)*19+41,radial*1.8+22);
+   const foam3=grain(ax*39-clock*1.6,ay*30-clock*11);
+   const foam=smooth(.39,.79,.48*foam1+.32*foam2+.20*foam3);
+   const spread=(1-smooth(.35,1.,rr))*strength;
+   const foamLight=clamp((.15+.80*foam)*spread,0,.96);
+   const blend=clamp(Math.max(stream,impact)*.96,0,1);
+   for(let z=0;z<3;z++){
+    const row0=mix(original[j+z],original[j+4+z],fx);
+    const row1=mix(original[j+w*4+z],original[j+w*4+4+z],fx);
+    const photo=mix(row0,row1,fy);
+    // Shadowed water is translucent; specular filaments are silver-blue.
+    const film=photo*shade+[166,210,231][z]*glass*strength;
+    const pool=original[k+z]*(.58+.30*foam)+[190,220,224][z]*foamLight*.67;
+    const component=mix(film,pool,impact/(stream+impact+.001));
+    dst[k+z]=clamp(mix(original[k+z],component,blend),0,255);
+   }
+   dst[k+3]=Math.round(255*blend);
+  }
+  cx.putImageData(out,0,0);return tex;
+ },paint(ctx,time,clock,pressure,release){
+  const frame=this.draw(time,clock,pressure,release);
+  ctx.drawImage(frame,X/941*PW,Y/1672*PH,WW/941*PW,HH/1672*PH);
+ }};
+}
 const spraySeed=rng(404802),spray=Array.from({length:96},()=>[spraySeed(),spraySeed(),spraySeed(),spraySeed()]);
 function drawSpringSpray(t,release,pressure){
  if(!fullArtwork||reduce.matches)return;
@@ -764,7 +855,7 @@ function drawSpringSpray(t,release,pressure){
   const u=age/life,dir=(p[1]-.5)*2,vx=dir*(14+p[2]*58)*energy,vy=-(20+p[3]*68)*energy;
   const x=x0+(p[0]-.5)*43+vx*age,y=y0+vy*age+95*age*age;
   if(y>y0+12)continue;
-  const opacity=Math.sin(Math.PI*u)*(.16+.48*p[3])*(.75+.25*energy),rad=.35+p[2]*1.3;
+  const opacity=Math.sin(Math.PI*u)*(.12+.46*p[3])*(.75+.25*energy),rad=.24+p[2]*.74;
   ctx.beginPath();ctx.ellipse(x,y,rad,rad*(1.15+Math.abs(vy+190*age)*.012),dir*.36,0,Math.PI*2);
   ctx.fillStyle="rgba(226,249,249,"+clamp(opacity,0,.8)+")";ctx.fill();
  }
@@ -844,7 +935,9 @@ function drawPhoto(w,h){
  if(pressure>.05||release>.05){
   for(let i=0;i<4;i++){const q=(i/4+t*.38*velocity)%1,rad=12+q*63;ctx.beginPath();ctx.ellipse(cinematic?PW*.52:347,552+q*16,rad,rad*.25,0,.1,Math.PI-.1);ctx.strokeStyle="rgba(234,251,230,"+((1-q)*(.18*pressure+.26*release))+")";ctx.lineWidth=1.2;ctx.stroke()}
  }
- ctx.restore();drawSpringSpray(t,release,pressure);ctx.restore();
+ ctx.restore();
+ if(fullArtwork&&fallFilm&&!reduce.matches){fallFilm.paint(ctx,t,flowClock,pressure,release);}
+ drawSpringSpray(t,release,pressure);ctx.restore();
  ctx.setTransform(1,0,0,1,0,0);
  if(dw<w){
   const k=Math.max(w/300,h/400),bx=(w-300*k)/2,by=(h-400*k)/2,edge=Math.min(dw*.17,130*scale);
@@ -865,6 +958,9 @@ function drawPhoto(w,h){
  if(fullArtwork){const shade=ctx.createLinearGradient(0,0,0,h);shade.addColorStop(0,"rgba(4,17,17,.24)");shade.addColorStop(.27,"rgba(4,17,17,.08)");shade.addColorStop(.40,"rgba(4,17,17,0)");shade.addColorStop(.73,"rgba(4,17,17,0)");shade.addColorStop(1,"rgba(4,17,17,.74)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);}
  canvas.dataset.renderer="photographic-water";
  canvas.dataset.waterEngine=gpu?"webgl2-surface":fullArtwork?"canvas-surface":"canvas-optical";
+ canvas.dataset.cascade=fallFilm&&!reduce.matches?"advected-film":"still";
+ canvas.dataset.filmTime=String(flowClock);
+ canvas.dataset.photoView=JSON.stringify([ox,oy,dw,dh]);
  canvas.dataset.artwork=fullArtwork?"fullscreen-cinematic":cinematic?"approved-cinematic":"archival-spring";
  canvas.dataset.fit="cover";
 }
