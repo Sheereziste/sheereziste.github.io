@@ -4,3 +4,7 @@
 #living-poem{touch-action:none}
 #living-poem .living-caption,#living-poem .living-actions{touch-action:manipulation}
 #emerging-poem[data-overflow="true"]{touch-action:pan-y pinch-zoom}
+
+/* Frame 004: keep the poetry readable against the shaded photograph. */
+body[data-frame-id="4"] #living-poem #poem-lines p{color:#fff7e6;text-shadow:0 1px 3px #081c22,0 0 7px #081c22}
+body[data-frame-id="4"] #living-poem .living-caption :is(strong,.invitation,button){color:#fff7e6;text-shadow:0 1px 3px #081c22,0 0 5px #081c22}
