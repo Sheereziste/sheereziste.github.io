@@ -1,0 +1,52 @@
+name: Import real waterfall motion texture
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-frame-004-flow.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: Extract a seamless filmed-water detail atlas
+        run: |
+          set -eu
+          curl --fail --location --retry 2 --max-time 100 --user-agent 'Sheereziste artwork asset import (https://github.com/Sheereziste/sheereziste.github.io)' 'https://upload.wikimedia.org/wikipedia/commons/b/b5/Small_waterfall.webm' -o /tmp/waterfall.webm
+          ffmpeg -hide_banner -loglevel error -y -ss 3 -i /tmp/waterfall.webm -t 7 -an -vf 'crop=144:380:1300:220,scale=96:192:flags=lanczos,fps=24,format=gray' -f rawvideo /tmp/waterfall.raw
+          python3 - <<'PY'
+          from pathlib import Path
+          raw=Path('/tmp/waterfall.raw').read_bytes()
+          n=96*192
+          assert len(raw)>=168*n,(len(raw),168*n)
+          frames=[raw[i*n:(i+1)*n] for i in range(168)]
+          mean=[sum(v)/168 for v in zip(*frames)]
+          # Subtract static rock and illumination from the footage. The remaining
+          # signal is actual water motion and moving specular structure.
+          out=bytearray()
+          for i in range(144):
+              a=frames[i+24]
+              if i>=120:
+                  t=(i-120)/24
+                  t=t*t*(3-2*t)
+                  b=frames[i-120]
+              else:
+                  t=0
+                  b=a
+              out.extend(max(0,min(255,round(128+2.6*((1-t)*x+t*y-m)))) for x,y,m in zip(a,b,mean))
+          Path('/tmp/waterfall-motion.raw').write_bytes(out)
+          PY
+          ffmpeg -hide_banner -loglevel error -y -f rawvideo -pixel_format gray -video_size 96x192 -framerate 24 -i /tmp/waterfall-motion.raw -vf 'tile=12x12' -frames:v 1 -c:v libwebp -lossless 1 frame-004-flow-film.webp
+          test -s frame-004-flow-film.webp
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add frame-004-flow-film.webp
+          if ! git diff --cached --quiet; then
+            git commit -m "Bundle cropped real waterfall motion texture (CC BY 3.0)"
+            git push origin HEAD:main
+          fi
