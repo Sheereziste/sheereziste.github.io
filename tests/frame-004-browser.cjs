@@ -28,6 +28,20 @@ const fs=require("node:fs");
         return sampled.size;
       });
       assert(pixels>100,"Photographic canvas contains varied real pixels");
+      const engine=await page.locator("#ink").getAttribute("data-water-engine");
+      assert(["webgl2-surface","canvas-optical"].includes(engine),"Live water engine must be active");
+      // Compare real sampled pixels rather than just a renderer label.
+      const sample=()=>page.evaluate(()=>{
+        const a=document.querySelector("#ink"),cx=a.getContext("2d"),w=a.width,h=a.height;
+        function region(x,y,ww,hh){const d=cx.getImageData(Math.floor(x*w),Math.floor(y*h),Math.max(1,Math.floor(ww*w)),Math.max(1,Math.floor(hh*h))).data;return Array.from(d.filter((_,i)=>i%16===0));}
+        return {rock:region(.40,.32,.13,.025),water:region(.45,.55,.13,.12)};
+      });
+      const first=await sample();await page.waitForTimeout(700);const second=await sample();
+      const changed=(a,b)=>a.reduce((n,x,i)=>n+(Math.abs(x-b[i])>3?1:0),0)/a.length;
+      const rockChange=changed(first.rock,second.rock),waterChange=changed(first.water,second.water);
+      console.log(name+": "+engine+", water change "+waterChange.toFixed(3)+", rock change "+rockChange.toFixed(3));
+      assert(waterChange>.02,"Actual water pixels must change over time");
+      assert(rockChange<.015,"Rock should remain stationary");
       await page.screenshot({path:"test-results/"+name+"-initial.png"});
       const {width,height}=page.viewportSize();
       if(options.hasTouch)await page.touchscreen.tap(Math.round(width*.48),Math.round(height*.65));
