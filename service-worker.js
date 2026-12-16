@@ -1,7 +1,7 @@
 // Caches only the bundled public exhibition. A new copy waits for previous tabs to close.
 const scope = self.registration.scope;
 const prefix = "sheereziste:" + scope + ":";
-const cacheName = prefix + "18";
+const cacheName = prefix + "19";
 const cinematicURLs = ["frame-004-cinematic.webp","frame-004-fullscreen.webp","frame-004-flow-film.webp"].map(path => new URL(path, scope).href);
 const files = [
   "index.html",
@@ -30,6 +30,8 @@ const files = [
   "frame-004.css",
   "frame-004-thumb.webp",
   "frame-004-spring.jpg",
+  "frame-004-fullscreen.webp",
+  "frame-004-flow-film.webp",
   "frame-004.config.js",
   "frame-005.html",
   "autumn-botany.js",
