@@ -324,3 +324,9 @@ html[lang="fa"] strong{font:12px/1.6 V,sans-serif;letter-spacing:normal}
 @media(prefers-contrast:more){
  #brand,.rights summary,#language-toggle,#collection-toggle{background:var(--paper);border-color:currentColor}
 }
+
+/* Match the original daylight artwork's controls only while Frame 001 is selected. */
+body[data-artwork="slot-1"]{
+ color-scheme:light;--bg:#f6f1e7;--ink:#172b32;--muted:#625e56;--accent:#ab3921;--line:#c8bfb0;--paper:#f6f1e7;
+}
+body[data-artwork="slot-1"] .brand-arc.brand-gold{stroke:#b78746}
