@@ -401,34 +401,105 @@ function createSpringOptics2D(W,H,outlets){
 }
 
 const optics=createSpringOptics2D(W,H,outlets);
-// A weathered, horizontally bedded outcrop, open at its foot. Cached once;
-// the moving source, water and touch wavefronts are painted independently.
+// Reference-inspired limestone spring: mineral relief, fractured bedding,
+// a recessed outlet and shallow water. The geological plate is baked once.
 const ledge=makeCanvas(W,H),lg=ledge.getContext("2d"),grain=rng(40418);
-function lip(x){return 577-39*Math.cos((x-1050)*.004)+12*noise(x*.035,7)+7*Math.sin(x*.025)}
-function outline(c){c.beginPath();c.moveTo(615,205);c.lineTo(694,168);c.lineTo(825,157);c.lineTo(980,182);c.lineTo(1160,148);c.lineTo(1375,204);c.lineTo(1450,300);for(let x=1450;x>=615;x-=8)c.lineTo(x,lip(x)+.00031*(x-1060)**2);c.closePath()}
-lg.save();outline(lg);lg.clip();
-const stone=lg.createLinearGradient(650,170,1130,605);stone.addColorStop(0,"#a09376");stone.addColorStop(.43,"#756c59");stone.addColorStop(.76,"#4c4a3e");stone.addColorStop(1,"#303a32");lg.fillStyle=stone;lg.fillRect(600,140,870,560);
-// Broken bedding planes and fine dry-brush mineral marks.
-for(let k=0;k<37;k++){const y=178+k*11;lg.beginPath();for(let x=610;x<=1460;x+=9){const yy=y+.065*(x-1000)+18*noise(x*.007,k*.42)+4*noise(x*.045,k);x===610?lg.moveTo(x,yy):lg.lineTo(x,yy)}lg.lineWidth=2+grain()*8;lg.strokeStyle=k%3===0?"#252b2699":"#c0aa8170";lg.stroke()}
-for(let k=0;k<12500;k++){const x=610+grain()*850,y=150+grain()*520;lg.fillStyle=grain()<.5?"#e1c49b22":"#18292229";lg.fillRect(x,y,1+grain()*11,.5+grain()*2.2)}
-lg.restore();
-// Soft crevice and dark recess between the bedrock and receiving pool.
-lg.save();lg.translate(1050,610);lg.scale(1,.24);const shade=lg.createRadialGradient(0,0,20,0,0,280);shade.addColorStop(0,"#071b1be8");shade.addColorStop(.6,"#102521b0");shade.addColorStop(1,"#10252100");lg.fillStyle=shade;lg.fillRect(-280,-280,560,560);lg.restore();
+const rx=485,ry=105,rw=1080,rh=600,relief=new Float32Array(rw*rh),mask=new Float32Array(rw*rh);
+const lo=(v,a,b)=>clamp((v-a)/(b-a),0,1);
+function lip(x){
+ const u=x-1065;
+ return 651-.00031*u*u-49*Math.exp(-((u/106)**2))+20*Math.sin(x*.012)+12*(noise(x*.027,7)-.5)+8*(noise(x*.075,19)-.5);
+}
+function topRock(x){return 157+32*Math.sin(x*.006)+26*(noise(x*.011,3)-.5)+8*(noise(x*.061,2)-.5)}
+function rockNoise(x,y){return .54*noise(x,y)+.26*noise(x*2.03+8,y*2.03)+.13*noise(x*4.21,y*4.21+23)+.07*noise(x*9.1,y*9.1)}
+function bedding(x,y){return y+.135*(x-1000)+17*(noise(x*.006,y*.011)-.5)+8*(noise(x*.023,y*.022)-.5)}
+function fault(x,y){const a=Math.abs(Math.sin((x+.48*y+24*noise(x*.014,y*.017))*.021));return Math.pow(1-a,28)}
+const plate=lg.createImageData(rw,rh);
+for(let y=0;y<rh;y++)for(let x=0;x<rw;x++){
+ const X=x+rx,Y=y+ry,i=y*rw+x;
+ const edge=Math.min(Y-topRock(X),lip(X)-Y, X-515+34*noise(X*.018,Y*.018),1510-X+34*noise(X*.019,Y*.018));
+ if(edge<-2)continue;
+ mask[i]=lo(edge,-2,3);
+ const bed=bedding(X,Y),layer=Math.sin(bed*.125),fine=Math.sin(bed*.44+2*noise(X*.035,Y*.03));
+ const seam=Math.pow(Math.max(0,Math.cos(bed*.125)),22);
+ const broad=rockNoise(X*.009,Y*.012),medium=rockNoise(X*.042,Y*.047);
+ relief[i]=64*broad+16*medium+4*noise(X*.23,Y*.24)+5*layer+1.6*fine-15*seam-11*fault(X,Y)+8*lo(edge,0,22);
+}
+for(let y=1;y<rh-1;y++)for(let x=1;x<rw-1;x++){
+ const i=y*rw+x;if(!mask[i])continue;
+ const X=x+rx,Y=y+ry,k=i*4;
+ const z=relief[i],dx=(relief[i+1]-relief[i-1])*.42,dy=(relief[i+rw]-relief[i-rw])*.42;
+ const normal=Math.sqrt(dx*dx+dy*dy+1);
+ const light=Math.max(0,(-dx*-.51-dy*-.58+.64)/normal);
+ const shadow=lo(lip(X)-Y,0,105),edgeShade=.39+.61*shadow;
+ const mineral=rockNoise(X*.025,Y*.038),ochre=noise(X*.013+34,Y*.018);
+ const lamina=Math.pow(Math.max(0,Math.cos(bedding(X,Y)*.125)),14);
+ const pit=Math.pow(noise(X*.29,Y*.27),12),wet=(1-shadow)*.65;
+ const v=(.40+.69*light)*edgeShade*(.82+.30*mineral)*(1-.28*lamina-.29*pit);
+ plate.data[k]=clamp((186+34*ochre+z*.12)*v*(1-wet*.31),0,255);
+ plate.data[k+1]=clamp((174+13*ochre+z*.11)*v*(1-wet*.13),0,255);
+ plate.data[k+2]=clamp((150-13*ochre+z*.08)*v*(1-wet*.05),0,255);
+ plate.data[k+3]=Math.round(255*mask[i]);
+}
+lg.putImageData(plate,rx,ry);
+// Deep, irregular cavity beneath the rock: dark wet sediment, reflected
+// light from the pool and a broken edge, not a painted black hole.
+lg.save();lg.translate(1060,649);lg.scale(1,.29);
+let shade=lg.createRadialGradient(0,-18,8,0,0,295);shade.addColorStop(0,"#071513f5");shade.addColorStop(.52,"#0b211ce5");shade.addColorStop(1,"#11271d00");lg.fillStyle=shade;lg.fillRect(-295,-295,590,590);lg.restore();
+// Scattered moss grains and mineral stains at damp ledges; no regular bands.
+for(let j=0;j<3100;j++){
+ const x=550+grain()*930,y=150+grain()*500,i=Math.round(y-ry)*rw+Math.round(x-rx);
+ if(!mask[i]||noise(x*.012+36,y*.025)<.64||grain()>.35)continue;
+ lg.fillStyle=["#4f603a88","#67744388","#293f2d85","#8a8a5480"][j%4];
+ lg.beginPath();lg.ellipse(x,y,1+grain()*5,.5+grain()*2.2,grain()*Math.PI,0,Math.PI*2);lg.fill();
+}
+// Clear spring water: a coherent translucent sheet and perspective-scaled
+// glints rather than uniform blue ribbons. A release pulse alters velocity.
+const sparks=Array.from({length:130},()=>[grain(),grain(),grain(),grain()]);
 function livingSource(){
- const t=reduce.matches?0:s.t,holding=s.phase<4&&s.pressure>.01;
- const release=s.phase===4?Math.exp(-s.phaseTime*.75):0;
- const strength=.65+release*.55-s.pressure*1.7;
+ const t=reduce.matches?0:s.t,release=s.phase===4?Math.exp(-s.phaseTime*.75):0;
+ const strength=.72+release*.55-s.pressure*1.7;
  ctx.drawImage(ledge,0,0);
- // Water emerges from the shaded opening, following the rock into the pool.
- for(let j=0;j<20;j++){const f=j/19,x=1008+f*128,wiggle=reduce.matches?0:Math.sin(t*2.7+j*.71)*5;
-  ctx.beginPath();ctx.moveTo(x,lip(x)+10);ctx.bezierCurveTo(x+wiggle-8,625,x+wiggle+17,690,x+26+f*19,755+f*10);
-  ctx.strokeStyle=j%4===0?"rgba(226,249,230,"+(.2*strength)+")":"rgba(115,193,186,"+(.15*strength)+")";ctx.lineWidth=(j%3===0?2.1:1)*strength;ctx.stroke();
+ const left=1003,right=1125,base=lip(1060)+11,impact=754;
+ ctx.save();
+ ctx.beginPath();ctx.moveTo(left,lip(left)+6);
+ ctx.bezierCurveTo(left+4,660,left-14,720,left+20,impact);
+ ctx.quadraticCurveTo(1083,impact+9,right+29,impact+4);
+ ctx.bezierCurveTo(right+18,717,right+9,655,right,lip(right)+6);
+ for(let x=right;x>=left;x-=5)ctx.lineTo(x,lip(x)+6);
+ ctx.closePath();ctx.clip();
+ const water=ctx.createLinearGradient(0,base,0,impact+12);
+ water.addColorStop(0,"rgba(7,28,26,.36)");water.addColorStop(.35,"rgba(113,169,157,.19)");
+ water.addColorStop(.72,"rgba(184,217,208,.26)");water.addColorStop(1,"rgba(228,248,232,.44)");
+ ctx.fillStyle=water;ctx.fillRect(left-20,base,right-left+75,impact-base+20);
+ for(let j=0;j<83;j++){
+  const f=j/82,x=left+f*(right-left),p=sparks[j],a=reduce.matches?0:Math.sin(t*3.3+p[0]*12)*3;
+  const phase=reduce.matches?.5:(t*(.85+p[1]*.8)*strength+p[2])%1;
+  const y0=lip(x)+4+(impact-lip(x)-5)*phase,y1=Math.min(impact+4,y0+12+p[3]*47);
+  const xAt=y=>x+20*((y-lip(x))/(impact-lip(x)))**2+a;
+  ctx.beginPath();ctx.moveTo(xAt(y0),y0);ctx.quadraticCurveTo(xAt((y0+y1)/2)+1,(y0+y1)/2,xAt(y1),y1);
+  ctx.strokeStyle=j%5===0?"rgba(243,252,239,"+(.24+.27*p[0])+ ")":"rgba(138,196,190,"+(.09+.2*p[0])+")";
+  ctx.lineWidth=.55+p[1]*1.45;ctx.stroke();
+ }
+ ctx.restore();
+ // Foam and refracted, broken surface highlights at the contact point.
+ for(let j=0;j<sparks.length;j++){
+  const p=sparks[j],q=reduce.matches?p[1]:(p[1]+t*(.15+.28*p[2])*strength)%1;
+  const x=1068+(p[0]-.5)*(86+q*190),y=impact+q*107+9*Math.sin(p[3]*9);
+  const a=(1-q)*(.12+p[2]*.47)*strength;
+  ctx.beginPath();ctx.ellipse(x,y,.5+p[3]*2.8+q*2,.4+p[2]*.8,0,0,Math.PI*2);
+  ctx.fillStyle="rgba(226,245,232,"+Math.min(.9,a)+")";ctx.fill();
  }
  const gathering=s.pressure/.13;
- for(let j=0;j<4;j++){const radius=30+j*17+gathering*27;ctx.beginPath();ctx.ellipse(1080,768,radius,radius*.25,0,0,Math.PI*2);ctx.strokeStyle="rgba(206,242,219,"+(.035+gathering*.11+release*.10)+")";ctx.lineWidth=1.3;ctx.stroke()}
+ // Downstream wave trains spread and merge into the existing refracted bed.
+ for(let j=0;j<9;j++){
+  const q=reduce.matches?j/9:(j/9+t*.24*strength)%1,r=17+q*190+gathering*15;
+  ctx.beginPath();ctx.ellipse(1080+q*15,impact+q*46,r,r*.18,0,.15,Math.PI-.15);
+  ctx.lineWidth=.7+q*.5;ctx.strokeStyle="rgba(203,238,221,"+((1-q)*(.11+release*.14+gathering*.07))+")";ctx.stroke();
+ }
  if(s.phase===0&&!blocked){
-  const pulse=reduce.matches?.75:.62+.17*Math.sin(t*2);
-  ctx.save();ctx.translate(1080,769);ctx.strokeStyle="rgba(246,224,174,"+pulse+")";ctx.lineWidth=2;
+  const pulse=reduce.matches?.52:.43+.12*Math.sin(t*2);
+  ctx.save();ctx.translate(1080,779);ctx.strokeStyle="rgba(246,224,174,"+pulse+")";ctx.lineWidth=1.6;
   for(let i=0;i<2;i++){ctx.beginPath();ctx.ellipse(0,0,43+i*25,14+i*8,0,0,Math.PI*2);ctx.stroke()}ctx.restore();
  }
  for(const r of gestureRipples){const q=Math.max(0,1-(s.t-r.time)/1.8);if(!q)continue;const rad=8+(1-q)*120;ctx.beginPath();ctx.ellipse(r.x,r.y,rad,rad*.30,0,0,Math.PI*2);ctx.strokeStyle="rgba(222,248,234,"+(q*.63)+")";ctx.lineWidth=1.5;ctx.stroke()}
