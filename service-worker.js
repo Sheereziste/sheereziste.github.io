@@ -1,7 +1,8 @@
 // Caches only the bundled public exhibition. A new copy waits for previous tabs to close.
 const scope = self.registration.scope;
 const prefix = "sheereziste:" + scope + ":";
-const cacheName = prefix + "13";
+const cacheName = prefix + "14";
+const cinematicURL = new URL("frame-004-cinematic.webp", scope).href;
 const files = [
   "index.html",
   "frame-001.html",
@@ -109,6 +110,26 @@ self.addEventListener("fetch", (event) => {
   const target = new URL(req.url);
   target.hash = "";
   const url = target.href === scope ? files[0] : target.href;
+  // The optional cinematic plate is cached only after a successful image response.
+  // Its absence must not block installation or the archival fallback.
+  if (req.method === "GET" && !req.headers.has("authorization") && url === cinematicURL) {
+    event.respondWith((async () => {
+      const cache = await caches.open(cacheName);
+      try {
+        const response = await fetch(req, { cache: "no-cache" });
+        if (response.ok && /image\/webp/i.test(response.headers.get("content-type") || "")) {
+          await cache.put(url, response.clone());
+          return response;
+        }
+        return (await cache.match(url)) || response;
+      } catch (error) {
+        const hit = await cache.match(url);
+        if (hit) return hit;
+        throw error;
+      }
+    })());
+    return;
+  }
   if (
     req.method !== "GET" ||
     req.headers.has("authorization") ||
