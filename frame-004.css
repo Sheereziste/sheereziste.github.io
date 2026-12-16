@@ -143,3 +143,17 @@ body[data-frame-id="4"] #living-poem #ink{display:block;object-fit:cover}
  html[dir="rtl"] body[data-frame-id="4"] #living-poem .living-caption{transform:none}
  body[data-frame-id="4"] #living-poem .living-caption{inset-inline-start:5vw;inset-inline-end:5vw}
 }
+
+/* Frame 004 is self-discoverable; retain live guidance for assistive technology
+   without drawing instructions or placeholders into the artwork. */
+body[data-frame-id="4"] #living-poem #journey-hint{
+ position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;
+ margin:-1px!important;padding:0!important;border:0!important;overflow:hidden!important;
+ clip:rect(0,0,0,0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;
+}
+@media(orientation:portrait){
+ body[data-frame-id="4"] #living-poem .living-caption{
+  grid-template-areas:"title" "actions";grid-template-rows:auto 44px;
+  row-gap:clamp(7px,1.3dvh,14px);
+ }
+}
