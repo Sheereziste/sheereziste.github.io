@@ -1,11 +1,11 @@
-// Frame 004 — The Obstructed Spring. All resources are local; no audio.
+// Frame 004 — The Obstructed Spring. Local procedural artwork and optional synthesized water ambience.
 // Artistically motivated mass balance, cached geological relief, live refraction and optical droplet lenses.
 // World coordinates: 1600 × 1000; rendering and fixed-step simulation are separate.
 (() => {
 "use strict";
 const W=1600,H=1000, STEP=1/60;
 const poem=[["O life, you spared no stone against my clarity,","روزگار سنگ تمام گذاشتی بر زلالی ام"],["Like a spring blocked by stone, I shed my tears.","چو چشمه اشک می ریزم در انسداد سنگ"]];
-const invitation=[["Follow the water.","آب را دنبال کن."],["Follow the water.","آب را دنبال کن."],["Press gently against the stone.","سنگ را به آرامی فشار بده."],["Release the stone.","سنگ را رها کن."],["Watch the water.","آب را تماشا کن."],["",""]];
+const invitation=[["Touch and hold the spring, then release.","چشمه را لمس کن و نگه دار، سپس رهایش کن."],["Keep holding…","همچنان نگه دار…"],["Keep holding…","همچنان نگه دار…"],["Now release.","حالا رهایش کن."],["Watch the water.","آب را تماشا کن."],["",""]];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), mix=(a,b,t)=>a+(b-a)*t;
 const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
@@ -23,7 +23,7 @@ function mark(s,type,extra={}){s.events.push({type,time:s.t,...extra})}
 function advance(s,phase){s.phase=phase;s.phaseTime=0}
 function update(s,dt,gesture){
  s.t+=dt;s.phaseTime+=dt;
- s.pressure=mix(s.pressure,gesture==="stone"?.13:0,1-Math.exp(-dt*2));
+ s.pressure=mix(s.pressure,(gesture==="stone"||gesture==="water")&&s.phase<4?.13:0,1-Math.exp(-dt*2));
  const supply=.032*Math.max(0,1-s.reservoir);
  const seep=Math.min(s.reservoir/dt,.037*s.reservoir*(1+s.pressure));
  s.reservoir+=(supply-seep)*dt;s.source+=supply*dt;
@@ -48,18 +48,18 @@ function update(s,dt,gesture){
  if(s.phase===0&&gesture==="water"){mark(s,"first-water-interaction");advance(s,1)}
  if(s.phase===1){
   if(gesture==="water")s.trace+=dt;
-  if(s.trace>=3.2){advance(s,2);s.revealed=1;mark(s,"obstruction-discovered");mark(s,"first-verse")}
+  if(s.trace>=.75){advance(s,2);s.revealed=1;mark(s,"obstruction-discovered");mark(s,"first-verse")}
  }
  if(s.phase===2&&gesture==="stone"){
   if(s.attempt===0)mark(s,"stone-interaction");
-  s.attempt+=dt;if(s.attempt>=3.1){advance(s,3);mark(s,"fracture-discovered")}
+  s.attempt+=dt;if(s.attempt>=.85){advance(s,3);mark(s,"fracture-discovered")}
  }
- if(s.phase===3&&gesture!=="stone"&&s.phaseTime>=1.2){advance(s,4);mark(s,"observation-start")}
+ if(s.phase===3&&gesture!=="stone"&&s.phaseTime>=.25){advance(s,4);mark(s,"observation-start")}
  if(s.phase===4){
-  if(gesture==="none")s.quiet+=dt;else s.quiet=0;
-  if(s.quiet>=5&&s.seen>=2){s.revealed=2;advance(s,5);mark(s,"final-verse");mark(s,"poem-complete")}
+  s.quiet+=dt;
+  if(s.quiet>=2.7){s.revealed=2;advance(s,5);mark(s,"final-verse");mark(s,"poem-complete")}
  }
- const target=[0,.16+.24*ease(s.trace/3.2),.48,.76,.98,.98][s.phase];
+ const target=[0,.06+.06*ease(s.trace/.75),.13,.16,.18,.18][s.phase];
  s.camera=mix(s.camera,target,1-Math.exp(-dt*.47));
 }
 // A continuous camera, constrained by a meaningful field of view. In
@@ -81,7 +81,7 @@ const canvas=document.getElementById("ink"),surface=document.getElementById("liv
 const verses=[document.getElementById("verse-one"),document.getElementById("verse-two")],hint=document.getElementById("journey-hint");
 const poemPanel=document.getElementById("emerging-poem"),poemLines=document.getElementById("poem-lines");
 const soundButton=document.getElementById("living-sound"),accessButton=document.getElementById("journey-access"),scene=surface.querySelector(".scene");
-let keyboardGesture=false,previewPending=true,hoverPoint=null,frameTime=0;
+let keyboardGesture=false,previewPending=true,hoverPoint=null,frameTime=0,pressedAt=0,lastTouch=-1,gestureRipples=[];
 const reduce=matchMedia("(prefers-reduced-motion: reduce)");
 let s=createModel(),lang="en",raf=0,last=0,acc=0,active=false,gesture="none",pointer=null,blocked=false,view={scale:1,x:0,y:0},shown=0,shownPhase=-1;
 function dispatch(type,detail={}){document.dispatchEvent(new CustomEvent("sheerziste:frame-004:"+type,{detail:{frame:4,...detail}}))}
@@ -102,8 +102,8 @@ function syncText(){
   else{el.hidden=true;el.classList.remove("verse-arrives")}
  }
  hint.textContent=invitation[s.phase][lang==="fa"?1:0];
- soundButton.setAttribute("aria-label",lang==="fa"?soundButton.dataset.labelFa:soundButton.dataset.labelEn);
- soundButton.title=lang==="fa"?soundButton.dataset.labelFa:soundButton.dataset.labelEn;
+ soundButton.setAttribute("aria-label",lang==="fa"?"صدای چشمه":"Spring sound");
+ soundButton.title=lang==="fa"?"صدای چشمه":"Spring sound";
  shown=s.revealed;shownPhase=s.phase;
  updateReadingOverflow();
 }
@@ -401,6 +401,40 @@ function createSpringOptics2D(W,H,outlets){
 }
 
 const optics=createSpringOptics2D(W,H,outlets);
+// A weathered, horizontally bedded outcrop, open at its foot. Cached once;
+// the moving source, water and touch wavefronts are painted independently.
+const ledge=makeCanvas(W,H),lg=ledge.getContext("2d"),grain=rng(40418);
+function lip(x){return 577-39*Math.cos((x-1050)*.004)+12*noise(x*.035,7)+7*Math.sin(x*.025)}
+function outline(c){c.beginPath();c.moveTo(615,205);c.lineTo(694,168);c.lineTo(825,157);c.lineTo(980,182);c.lineTo(1160,148);c.lineTo(1375,204);c.lineTo(1450,300);for(let x=1450;x>=615;x-=8)c.lineTo(x,lip(x)+.00031*(x-1060)**2);c.closePath()}
+lg.save();outline(lg);lg.clip();
+const stone=lg.createLinearGradient(650,170,1130,605);stone.addColorStop(0,"#a09376");stone.addColorStop(.43,"#756c59");stone.addColorStop(.76,"#4c4a3e");stone.addColorStop(1,"#303a32");lg.fillStyle=stone;lg.fillRect(600,140,870,560);
+// Broken bedding planes and fine dry-brush mineral marks.
+for(let k=0;k<37;k++){const y=178+k*11;lg.beginPath();for(let x=610;x<=1460;x+=9){const yy=y+.065*(x-1000)+18*noise(x*.007,k*.42)+4*noise(x*.045,k);x===610?lg.moveTo(x,yy):lg.lineTo(x,yy)}lg.lineWidth=2+grain()*8;lg.strokeStyle=k%3===0?"#252b2699":"#c0aa8170";lg.stroke()}
+for(let k=0;k<12500;k++){const x=610+grain()*850,y=150+grain()*520;lg.fillStyle=grain()<.5?"#e1c49b22":"#18292229";lg.fillRect(x,y,1+grain()*11,.5+grain()*2.2)}
+lg.restore();
+// Soft crevice and dark recess between the bedrock and receiving pool.
+lg.save();lg.translate(1050,610);lg.scale(1,.24);const shade=lg.createRadialGradient(0,0,20,0,0,280);shade.addColorStop(0,"#071b1be8");shade.addColorStop(.6,"#102521b0");shade.addColorStop(1,"#10252100");lg.fillStyle=shade;lg.fillRect(-280,-280,560,560);lg.restore();
+function livingSource(){
+ const t=reduce.matches?0:s.t,holding=s.phase<4&&s.pressure>.01;
+ const release=s.phase===4?Math.exp(-s.phaseTime*.75):0;
+ const strength=.65+release*.55-s.pressure*1.7;
+ ctx.drawImage(ledge,0,0);
+ // Water emerges from the shaded opening, following the rock into the pool.
+ for(let j=0;j<20;j++){const f=j/19,x=1008+f*128,wiggle=reduce.matches?0:Math.sin(t*2.7+j*.71)*5;
+  ctx.beginPath();ctx.moveTo(x,lip(x)+10);ctx.bezierCurveTo(x+wiggle-8,625,x+wiggle+17,690,x+26+f*19,755+f*10);
+  ctx.strokeStyle=j%4===0?"rgba(226,249,230,"+(.2*strength)+")":"rgba(115,193,186,"+(.15*strength)+")";ctx.lineWidth=(j%3===0?2.1:1)*strength;ctx.stroke();
+ }
+ const gathering=s.pressure/.13;
+ for(let j=0;j<4;j++){const radius=30+j*17+gathering*27;ctx.beginPath();ctx.ellipse(1080,768,radius,radius*.25,0,0,Math.PI*2);ctx.strokeStyle="rgba(206,242,219,"+(.035+gathering*.11+release*.10)+")";ctx.lineWidth=1.3;ctx.stroke()}
+ if(s.phase===0&&!blocked){
+  const pulse=reduce.matches?.75:.62+.17*Math.sin(t*2);
+  ctx.save();ctx.translate(1080,769);ctx.strokeStyle="rgba(246,224,174,"+pulse+")";ctx.lineWidth=2;
+  for(let i=0;i<2;i++){ctx.beginPath();ctx.ellipse(0,0,43+i*25,14+i*8,0,0,Math.PI*2);ctx.stroke()}ctx.restore();
+ }
+ for(const r of gestureRipples){const q=Math.max(0,1-(s.t-r.time)/1.8);if(!q)continue;const rad=8+(1-q)*120;ctx.beginPath();ctx.ellipse(r.x,r.y,rad,rad*.30,0,0,Math.PI*2);ctx.strokeStyle="rgba(222,248,234,"+(q*.63)+")";ctx.lineWidth=1.5;ctx.stroke()}
+}
+function touchRipple(e){const p=world(e);if(p.y<620||p.y>H||p.x<0||p.x>W||s.t-lastTouch<.065)return;lastTouch=s.t;gestureRipples.push({x:p.x,y:p.y,time:s.t});if(gestureRipples.length>32)gestureRipples.shift()}
+
 const lens=makeCanvas(64,64),lc=lens.getContext('2d');
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
@@ -445,6 +479,7 @@ function render(){
    optics.draw(ctx,reduce.matches?0:s.t,s.pressure,s.reservoir);
    canvas.dataset.renderer="canvas";
  }
+ livingSource();
  optics.fronds(ctx,reduce.matches?0:s.t);
  for(const r of s.ripples){
   if(reduce.matches&&r.age>1.3)continue;
@@ -477,41 +512,46 @@ function tick(now){
  const delta=last?Math.min(.2,(now-last)/1000):0;last=now;acc+=delta;
   if(SheerzisteStudio.budget(delta))resize();
  while(acc>=STEP){
-  if(hoverPoint&&(s.t-hoverPoint.time>.35||s.phase>=2)){hoverPoint=null;gesture="none"}
+  if((pointer!==null||keyboardGesture)&&s.phase===2)gesture="stone";
   update(s,STEP,gesture);acc-=STEP;
+  gestureRipples=gestureRipples.filter(r=>s.t-r.time<1.8);
   // Accessible single-activation equivalent of holding a poetic gesture.
   // Stop at the same model threshold as the original pointer interaction.
-  if(keyboardGesture&&((gesture==="water"&&s.phase>=2)||(gesture==="stone"&&s.phase>=3))){gesture="none";keyboardGesture=false}
+  if(keyboardGesture&&s.phase>=3){gesture="none";keyboardGesture=false}
  }
  for(const e of s.events.splice(0))dispatch(e.type,e);
  if(shown!==s.revealed||shownPhase!==s.phase)syncText();
+ audioLevel();
  // Keep simulation at fixed steps; cap painting on very costly devices,
  // without letting rendering performance change the order of the verses.
  if(!frameTime||now-frameTime>=1000/60-1){render();frameTime=now;if(previewPending&&canvas.width>20&&canvas.height>20){previewPending=false;preview()}}
  raf=requestAnimationFrame(tick);
 }
 function world(e){const b=canvas.getBoundingClientRect();return {x:((e.clientX-b.left)*canvas.width/b.width-view.x)/view.scale,y:((e.clientY-b.top)*canvas.height/b.height-view.y)/view.scale}}
-function classify(e){const b=canvas.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)return "none";const p=world(e);if(p.x<0||p.x>W||p.y<0||p.y>H)return "none";if(s.phase<=1&&p.y>375&&(p.x<935||p.y>690))return "water";if(s.phase===2&&p.x>690&&p.x<1350&&p.y>220&&p.y<700)return "stone";if(s.phase>=3&&p.y>650)return "water";return "none"}
+function classify(e){const b=canvas.getBoundingClientRect();return e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom?(s.phase===2?"stone":"water"):"none"}
 function readingOrControl(e){return !!e.target?.closest?.("a,button,#emerging-poem[data-overflow='true']")}
 function interrupt(){gesture="none";keyboardGesture=false;hoverPoint=null;if(pointer!==null){const id=pointer;pointer=null;try{if(surface.hasPointerCapture(id))surface.releasePointerCapture(id)}catch{}}}
-surface.addEventListener("pointerdown",e=>{if(!active||blocked||pointer!==null||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0)||readingOrControl(e))return;const kind=classify(e);if(kind==="none")return;keyboardGesture=false;hoverPoint=null;pointer=e.pointerId;surface.setPointerCapture(pointer);gesture=kind;e.preventDefault()});
-surface.addEventListener("pointermove",e=>{
- if(e.pointerId===pointer){const g=classify(e);if(s.phase<=1)gesture=g==="water"?"water":"none";if(s.phase===2&&gesture==="water")gesture="none";return}
- // Match the reference artwork's invitation to explore with a mouse.
- // A leisurely trace of water counts, not arbitrary movement elsewhere.
- if(!active||blocked||keyboardGesture||e.pointerType!=="mouse"||e.buttons||readingOrControl(e)||s.phase>1)return;
- if(classify(e)!=="water"){if(hoverPoint)gesture="none";hoverPoint=null;return}
- hoverPoint={time:s.t};gesture="water";
-});
-surface.addEventListener("pointerleave",()=>{if(pointer===null&&hoverPoint){hoverPoint=null;gesture="none"}});
-for(const event of ["pointerup","pointercancel","lostpointercapture"])surface.addEventListener(event,e=>{if(e.pointerId===pointer)interrupt()});
-accessButton.addEventListener("click",()=>{if(!active||blocked)return;interrupt();if(s.phase<=1){keyboardGesture=true;gesture="water"}else if(s.phase===2){keyboardGesture=true;gesture="stone"}});
+surface.addEventListener("pointerdown",e=>{if(!active||blocked||pointer!==null||!e.isPrimary||(e.pointerType==="mouse"&&e.button!==0)||readingOrControl(e))return;const kind=classify(e);if(kind==="none")return;keyboardGesture=false;pointer=e.pointerId;pressedAt=s.t;surface.setPointerCapture(pointer);gesture=s.phase<4?kind:"none";touchRipple(e);e.preventDefault()});
+surface.addEventListener("pointermove",e=>{if(e.pointerId===pointer)touchRipple(e)});
+surface.addEventListener("pointerup",e=>{if(e.pointerId!==pointer)return;const short=s.t-pressedAt<.3&&s.phase<3;interrupt();if(short){keyboardGesture=true;gesture=s.phase===2?"stone":"water"}});
+for(const event of ["pointercancel","lostpointercapture"])surface.addEventListener(event,e=>{if(e.pointerId===pointer)interrupt()});
+accessButton.addEventListener("click",()=>{if(!active||blocked)return;interrupt();if(s.phase<3){keyboardGesture=true;gesture=s.phase===2?"stone":"water"}});
 accessButton.addEventListener("blur",()=>{if(keyboardGesture)interrupt()});
-document.getElementById("living-reset").addEventListener("click",()=>{interrupt();s=createModel();acc=0;last=0;frameTime=0;previewPending=true;syncText();render();dispatch("replay")});
-// The sound control is deliberately unavailable until an approved recording
-// is supplied; do not generate or pretend to play sound. Semantic artwork
-// events remain available for the eventual recording integration.
-soundButton.addEventListener("click",()=>dispatch("sound-unavailable"));
+document.getElementById("living-reset").addEventListener("click",()=>{interrupt();s=createModel();gestureRipples=[];lastTouch=-1;acc=0;last=0;frameTime=0;previewPending=true;syncText();render();dispatch("replay")});
+// Local, quiet synthesized stream ambience. No recording or network resource.
+let audio=null,audioGain=null,soundOn=false,waterFilter=null;
+const AudioEngine=window.AudioContext||window.webkitAudioContext;
+function audioLevel(){if(!audioGain||!audio)return;const value=soundOn&&active&&!blocked?.028*(1+s.pressure*2+(s.phase===4?.4*Math.exp(-s.phaseTime):0)):0;audioGain.gain.setTargetAtTime(value,audio.currentTime,.18)}
+soundButton.addEventListener("click",async()=>{
+ if(!AudioEngine)return;
+ if(!audio){try{audio=new AudioEngine();const b=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate),d=b.getChannelData(0),rand=rng(9941);let a=0;
+ for(let i=0;i<d.length;i++){a=.92*a+.08*(rand()*2-1);d[i]=a*.9+(rand()*2-1)*.12}
+ const source=audio.createBufferSource();source.buffer=b;source.loop=true;waterFilter=audio.createBiquadFilter();waterFilter.type="lowpass";waterFilter.frequency.value=1700;audioGain=audio.createGain();audioGain.gain.value=0;source.connect(waterFilter).connect(audioGain).connect(audio.destination);source.start();
+ }catch{audio=null;return}}
+ try{await audio.resume()}catch{return}soundOn=!soundOn;soundButton.setAttribute("aria-pressed",String(soundOn));audioLevel();
+});
+if(!AudioEngine){soundButton.setAttribute("aria-disabled","true");soundButton.disabled=true;}
+
 const readingResize=new ResizeObserver(updateReadingOverflow);readingResize.observe(poemPanel);
 const sceneResize=new ResizeObserver(resize);sceneResize.observe(scene);
 document.fonts.ready.then(()=>{updateReadingOverflow();resize()});
@@ -520,10 +560,10 @@ function preview(){const p=makeCanvas(440,440),c=p.getContext("2d");const k=Math
 resize();syncText();
 SheerzisteStudio.register({
  open(){if(active)return;active=true;last=0;frameTime=0;previewPending=true;resize();dispatch("activation");raf=requestAnimationFrame(tick)},
- close(){active=false;cancelAnimationFrame(raf);raf=0;last=0;interrupt();dispatch("deactivation")},
+ close(){active=false;audioLevel();cancelAnimationFrame(raf);raf=0;last=0;interrupt();dispatch("deactivation")},
  interrupt,
  setLanguage(value){lang=value==="fa"?"fa":"en";syncText();resize()},
- setObstructed(value){blocked=!!value;if(blocked)interrupt()},
+ setObstructed(value){blocked=!!value;if(blocked)interrupt();audioLevel()},
  preview(){previewPending=true}
 });
 })();
