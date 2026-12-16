@@ -509,7 +509,7 @@ function livingSource(){
 return {optics,livingSource};
 }
 let fallback=null,photoReady=false,photoFailed=false;
-let PW=750;const PH=1000,WX=675;let cinematic=true;
+let PW=750;const PH=1000,WX=675;let cinematic=true,fullArtwork=true;
 const photo=new Image(),plate=makeCanvas(1500,2000),pc=plate.getContext("2d");
 const backdrop=makeCanvas(300,400),bgc=backdrop.getContext("2d");
 const waterLayer=makeCanvas(PW,PH),wc=waterLayer.getContext("2d");
@@ -528,7 +528,9 @@ function configureWater(){
   waterOutline.bezierCurveTo(...p(432,764),...p(479,780),...p(506,835));
   waterOutline.bezierCurveTo(...p(529,868),...p(547,894),...p(600,907));
   waterOutline.bezierCurveTo(...p(715,904),...p(847,885),...p(941,924));
-  waterOutline.lineTo(...p(941,1335));
+  waterOutline.lineTo(...p(941,fullArtwork?1672:1335));
+  if(fullArtwork){waterOutline.lineTo(...p(380,1672));waterOutline.bezierCurveTo(...p(365,1510),...p(590,1420),...p(590,1290));}
+  else
   waterOutline.bezierCurveTo(...p(810,1355),...p(685,1343),...p(590,1290));
   waterOutline.bezierCurveTo(...p(547,1200),...p(486,1158),...p(354,1110));
   waterOutline.bezierCurveTo(...p(274,1056),...p(230,982),...p(181,937));
@@ -582,20 +584,21 @@ photo.onload=()=>{
  }catch{photoFailed=true;if(!active)render()}
 };
 photo.onerror=()=>{
+ if(fullArtwork){fullArtwork=false;photo.src="frame-004-cinematic.webp";return}
  if(cinematic){cinematic=false;photo.src="frame-004-spring.jpg";return}
  photoFailed=true;previewPending=true;if(!active)render();
 };
 // Use the approved mockup's clean scenery when supplied; never show an
 // empty canvas or break the existing artwork if that asset is missing.
-photo.src="frame-004-cinematic.webp";
+photo.src="frame-004-fullscreen.webp";
 function drawPhoto(w,h){
  const t=reduce.matches?0:s.t;
  const release=s.phase===4?Math.exp(-s.phaseTime*.85):0;
  const pressure=s.pressure/.13,velocity=1+release*.55-pressure*.25;
- const scale=Math.max(h/PH,Math.min(w,h*1.02)/PW);
+ const scale=Math.max(h/PH,w/PW); // true edge-to-edge cover, without side bars
  const dw=PW*scale,dh=PH*scale;
  const ox=dw>w?clamp(w/2-(cinematic?PW*.5:374)*scale,w-dw,0):(w-dw)/2;
- const oy=clamp(h/2-540*scale,h-dh,0);
+ const oy=clamp(h*.54-(cinematic?555:540)*scale,h-dh,0);
  view={scale,x:ox-WX*scale,y:oy};
  ctx.setTransform(1,0,0,1,0,0);
  ctx.fillStyle="#182c2b";ctx.fillRect(0,0,w,h);
@@ -604,7 +607,8 @@ function drawPhoto(w,h){
   ctx.drawImage(backdrop,(w-300*k)/2,(h-400*k)/2,300*k,400*k);
  }
  ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
- ctx.drawImage(plate,0,0,PW,PH);
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+ ctx.drawImage(cinematic?photo:plate,0,0,PW,PH);
  // Masked displacement of real photographic water: the rock, plants and
  // protruding banks remain stationary. Each strip samples the original plate.
  if(!reduce.matches){
@@ -674,8 +678,10 @@ function drawPhoto(w,h){
  let g=ctx.createLinearGradient(0,0,0,h);
  g.addColorStop(0,"rgba(9,23,22,.82)");g.addColorStop(.16,"rgba(9,23,22,.60)");g.addColorStop(.32,"rgba(9,23,22,.22)");g.addColorStop(.43,"rgba(9,23,22,0)");g.addColorStop(.70,"rgba(9,23,22,0)");g.addColorStop(.88,"rgba(9,23,22,.55)");g.addColorStop(1,"rgba(9,23,22,.90)");
  if(!cinematic){ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
+ if(fullArtwork){const shade=ctx.createLinearGradient(0,0,0,h);shade.addColorStop(0,"rgba(4,17,17,.24)");shade.addColorStop(.27,"rgba(4,17,17,.08)");shade.addColorStop(.40,"rgba(4,17,17,0)");shade.addColorStop(.73,"rgba(4,17,17,0)");shade.addColorStop(1,"rgba(4,17,17,.74)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);}
  canvas.dataset.renderer="photographic-water";
- canvas.dataset.artwork=cinematic?"approved-cinematic":"archival-spring";
+ canvas.dataset.artwork=fullArtwork?"fullscreen-cinematic":cinematic?"approved-cinematic":"archival-spring";
+ canvas.dataset.fit="cover";
 }
 function touchRipple(e){
  const p=world(e);if(p.x<0||p.x>W||p.y>H||s.t-lastTouch<.065)return;
@@ -686,7 +692,7 @@ function touchRipple(e){
 const lens=makeCanvas(64,64),lc=lens.getContext('2d');
 function resize(){
  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
- const d=SheerzisteStudio.resolution*Math.min(devicePixelRatio||1,1.65,Math.sqrt(2400000/(w*h)));
+ const d=SheerzisteStudio.resolution*Math.min(devicePixelRatio||1,2.5,Math.sqrt(4200000/(w*h)));
  const nw=Math.max(1,Math.round(w*d)),nh=Math.max(1,Math.round(h*d));
  if(canvas.width!==nw||canvas.height!==nh){canvas.width=nw;canvas.height=nh;previewPending=true;}
  if(!active)render();
