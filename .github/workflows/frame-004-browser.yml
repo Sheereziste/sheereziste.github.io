@@ -1,0 +1,36 @@
+name: Frame 004 browser regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frame-004*'
+      - 'frame-studio.js'
+      - 'frame-001.css'
+      - 'tests/frame-004-browser.cjs'
+      - '.github/workflows/frame-004-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install pinned browser test runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/frame004-test" playwright@1.51.1
+          "$RUNNER_TEMP/frame004-test/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Verify the photographic artwork in mobile WebKit and desktop Chromium
+        run: |
+          python3 -m http.server 8123 --bind 127.0.0.1 > /tmp/frame004-server.log 2>&1 &
+          export NODE_PATH="$RUNNER_TEMP/frame004-test/node_modules"
+          node tests/frame-004-browser.cjs
+      - name: Store rendered screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: frame-004-browser-screenshots
+          path: test-results/*.png
+          if-no-files-found: ignore
+          retention-days: 7
