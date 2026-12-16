@@ -344,3 +344,22 @@ body[data-artwork="slot-4"] .rights summary{padding:5px 10px;border-radius:20px;
 body[data-artwork="slot-4"] #language-toggle:not([aria-expanded="true"]) svg{animation:none}
 body[data-artwork="slot-4"] :is(.about-paper,.rights-panel){background:#112825f2;border-radius:15px}
 body[data-artwork="slot-4"] :is(#brand,#collection-toggle,#language-toggle):focus-visible{outline:2px solid #ffdda6;outline-offset:3px}
+
+/* Frame 004 portrait chrome, matched to the approved photographic study. */
+@media(orientation:portrait){
+ body[data-artwork="slot-4"] .gallery-header{inset-inline:5vw;height:clamp(58px,9dvh,82px)}
+ body[data-artwork="slot-4"] #brand{width:clamp(152px,43.5vw,220px);height:clamp(53px,7.8dvh,72px);border-radius:17px}
+ body[data-artwork="slot-4"] .brand-image{width:90%;height:100%}
+ body[data-artwork="slot-4"] .brand-word{width:65%;gap:3px}
+ body[data-artwork="slot-4"] .gallery-tools{gap:clamp(7px,2.4vw,14px)}
+ body[data-artwork="slot-4"] :is(#language-toggle,#collection-toggle){
+  width:clamp(44px,12.4vw,57px);height:clamp(44px,12.4vw,57px);min-height:44px;
+ }
+ body[data-artwork="slot-4"] footer{right:5vw;bottom:max(17px,calc(env(safe-area-inset-bottom,0px) + 7px))}
+ body[data-artwork="slot-4"] .rights summary{min-height:34px;padding:5px 10px;font-size:clamp(9px,2.55vw,13px)}
+}
+@media(orientation:portrait) and (max-width:340px){
+ body[data-artwork="slot-4"] .gallery-header{inset-inline:3vw}
+ body[data-artwork="slot-4"] #brand{width:145px}
+ body[data-artwork="slot-4"] .gallery-tools{gap:4px}
+}
