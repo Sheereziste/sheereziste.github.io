@@ -14,6 +14,12 @@ const fs=require("node:fs");
       page.on("pageerror",e=>errors.push(String(e)));
       await page.goto("http://127.0.0.1:8123/frame-004.html");
       await page.waitForFunction(()=>document.querySelector("#ink").dataset.renderer==="photographic-water",{},{timeout:20000});
+      assert.equal(await page.locator("#ink").getAttribute("data-fit"),"cover");
+      if(fs.existsSync("frame-004-fullscreen.webp")){
+        assert.equal(await page.locator("#ink").getAttribute("data-artwork"),"fullscreen-cinematic","The new artwork must load, not a fallback");
+      }
+      const bounds=await page.locator("#ink").boundingBox(),vp=page.viewportSize();
+      assert(Math.abs(bounds.width-vp.width)<2 && Math.abs(bounds.height-vp.height)<2,"Canvas covers the entire viewport");
       const pixels=await page.evaluate(()=>{
         const canvas=document.querySelector("#ink"),c=canvas.getContext("2d");
         const a=c.getImageData(0,0,canvas.width,canvas.height).data;
