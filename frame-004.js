@@ -509,12 +509,35 @@ function livingSource(){
 return {optics,livingSource};
 }
 let fallback=null,photoReady=false,photoFailed=false;
-const PW=750,PH=1000,WX=675;
+let PW=750;const PH=1000,WX=675;let cinematic=true;
 const photo=new Image(),plate=makeCanvas(1500,2000),pc=plate.getContext("2d");
 const backdrop=makeCanvas(300,400),bgc=backdrop.getContext("2d");
 const waterLayer=makeCanvas(PW,PH),wc=waterLayer.getContext("2d");
 const mask=makeCanvas(PW,PH),mc=mask.getContext("2d",{willReadFrequently:true});
-const waterOutline=new Path2D();
+let waterOutline,maskData;
+function configureWater(){
+ PW=cinematic?941/1672*PH:750;
+ // Integer texture dimensions; all interaction geometry uses the same space.
+ PW=Math.round(PW);plate.width=PW*2;plate.height=PH*2;
+ waterLayer.width=mask.width=PW;waterLayer.height=mask.height=PH;
+ if(cinematic){
+  // Calibrated against the approved 941 × 1672 portrait composition.
+  waterOutline=new Path2D();
+  const p=(x,y)=>[x*PW/941,y*PH/1672];
+  waterOutline.moveTo(...p(402,772));
+  waterOutline.bezierCurveTo(...p(432,764),...p(479,780),...p(506,835));
+  waterOutline.bezierCurveTo(...p(529,868),...p(547,894),...p(600,907));
+  waterOutline.bezierCurveTo(...p(715,904),...p(847,885),...p(941,924));
+  waterOutline.lineTo(...p(941,1335));
+  waterOutline.bezierCurveTo(...p(810,1355),...p(685,1343),...p(590,1290));
+  waterOutline.bezierCurveTo(...p(547,1200),...p(486,1158),...p(354,1110));
+  waterOutline.bezierCurveTo(...p(274,1056),...p(230,982),...p(181,937));
+  waterOutline.bezierCurveTo(...p(220,916),...p(316,922),...p(389,896));
+  waterOutline.bezierCurveTo(...p(419,861),...p(421,817),...p(402,772));waterOutline.closePath();
+  mc.filter="blur(5px)";mc.fillStyle="#fff";mc.fill(waterOutline);mc.filter="none";
+  maskData=mc.getImageData(0,0,PW,PH).data;
+ }else{
+waterOutline=new Path2D();
 waterOutline.moveTo(306,511);waterOutline.bezierCurveTo(348,500,384,507,398,528);
 waterOutline.bezierCurveTo(422,548,438,557,430,585);
 waterOutline.bezierCurveTo(419,630,437,644,472,684);
@@ -529,15 +552,20 @@ waterOutline.moveTo(510,488);waterOutline.quadraticCurveTo(569,477,620,477);
 waterOutline.lineTo(667,472);waterOutline.lineTo(650,490);waterOutline.lineTo(525,511);
 waterOutline.closePath();
 mc.filter="blur(7px)";mc.fillStyle="#fff";mc.fill(waterOutline);mc.filter="none";
-const maskData=mc.getImageData(0,0,PW,PH).data;
+maskData=mc.getImageData(0,0,PW,PH).data;
+
+ }
+}
+configureWater();
 function waterAt(x,y){x=Math.floor(x);y=Math.floor(y);return x>=0&&x<PW&&y>=0&&y<PH&&maskData[(y*PW+x)*4+3]>100}
 const prng=rng(404911),glints=Array.from({length:180},()=>[prng(),prng(),prng(),prng()]);
 photo.onload=()=>{
  try{
+  configureWater();
   pc.drawImage(photo,0,0,plate.width,plate.height);
   // Preserve the actual geological surface and natural colors; only subtle
   // color grading integrates this scene with the rest of the exhibition.
-  const pixels=pc.getImageData(0,0,plate.width,plate.height),d=pixels.data;
+  if(!cinematic){const pixels=pc.getImageData(0,0,plate.width,plate.height),d=pixels.data;
   for(let i=0;i<d.length;i+=4){
    const r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255,l=.2126*r+.7152*g+.0722*b;
    const green=clamp((g-Math.max(r,b))*.95,0,.26),sat=.91-green*.55;
@@ -547,21 +575,26 @@ photo.onload=()=>{
    d[i+1]=255*clamp(tone+(g-l)*sat+shadow*.025-green*.08,0,1);
    d[i+2]=255*clamp(tone+(b-l)*sat+shadow*.048-light*.016,0,1);
   }
-  pc.putImageData(pixels,0,0);
+  pc.putImageData(pixels,0,0);}
   bgc.filter="blur(12px)";bgc.drawImage(plate,-16,-16,332,432);bgc.filter="none";
   bgc.fillStyle="rgba(9,24,24,.34)";bgc.fillRect(0,0,300,400);
   photoReady=true;previewPending=true;if(!active)render();
  }catch{photoFailed=true;if(!active)render()}
 };
-photo.onerror=()=>{photoFailed=true;previewPending=true;if(!active)render()};
-photo.src="frame-004-spring.jpg";
+photo.onerror=()=>{
+ if(cinematic){cinematic=false;photo.src="frame-004-spring.jpg";return}
+ photoFailed=true;previewPending=true;if(!active)render();
+};
+// Use the approved mockup's clean scenery when supplied; never show an
+// empty canvas or break the existing artwork if that asset is missing.
+photo.src="frame-004-cinematic.webp";
 function drawPhoto(w,h){
  const t=reduce.matches?0:s.t;
  const release=s.phase===4?Math.exp(-s.phaseTime*.85):0;
  const pressure=s.pressure/.13,velocity=1+release*.55-pressure*.25;
  const scale=Math.max(h/PH,Math.min(w,h*1.02)/PW);
  const dw=PW*scale,dh=PH*scale;
- const ox=dw>w?clamp(w/2-374*scale,w-dw,0):(w-dw)/2;
+ const ox=dw>w?clamp(w/2-(cinematic?PW*.5:374)*scale,w-dw,0):(w-dw)/2;
  const oy=clamp(h/2-540*scale,h-dh,0);
  view={scale,x:ox-WX*scale,y:oy};
  ctx.setTransform(1,0,0,1,0,0);
@@ -581,7 +614,7 @@ function drawPhoto(w,h){
    const shift=(.4+depth*1.8)*(Math.sin(y*.049+t*3.2*velocity)+.46*Math.sin(y*.12-t*2.1));
    const rise=(.25+depth*1.15)*Math.sin(y*.07-t*4.2*velocity);
    const sy=clamp(y+rise,0,PH-band);
-   wc.drawImage(plate,0,sy*2,1500,band*2,shift,y,PW,band);
+   wc.drawImage(plate,0,sy*2,plate.width,band*2,shift,y,PW,band);
   }
   wc.globalCompositeOperation="destination-in";wc.drawImage(mask,0,0);wc.globalCompositeOperation="source-over";
   ctx.globalAlpha=.85;ctx.drawImage(waterLayer,0,0);ctx.globalAlpha=1;
@@ -592,7 +625,7 @@ function drawPhoto(w,h){
  for(const p of glints){
   const q=reduce.matches?p[1]:(p[1]+t*(.105+p[2]*.07)*velocity)%1;
   const y=505+q*505;
-  const center=315+q*39,spread=44+q*275;
+  const center=cinematic?PW*(.51+q*.13):315+q*39,spread=cinematic?PW*(.07+q*.32):44+q*275;
   const x=center+(p[0]-.5)*spread*2;
   if(!waterAt(x,y))continue;
   const length=2+p[3]*9+q*10,alpha=(.045+.11*p[2])*(.3+.7*Math.sin(q*Math.PI))*(.8+release*.2);
@@ -616,12 +649,12 @@ function drawPhoto(w,h){
  if(s.phase===0&&!blocked){
   for(let i=0;i<2;i++){
    const q=reduce.matches?.35+i*.35:(t*.30+i*.5)%1,rad=12+q*54;
-   ctx.beginPath();ctx.ellipse(340,545,rad,rad*.28,0,0,Math.PI*2);
+   ctx.beginPath();ctx.ellipse(cinematic?PW*.52:340,545,rad,rad*.28,0,0,Math.PI*2);
    ctx.strokeStyle="rgba(247,220,166,"+((1-q)*.65)+")";ctx.lineWidth=1.4;ctx.stroke();
   }
  }
  if(pressure>.05||release>.05){
-  for(let i=0;i<4;i++){const q=(i/4+t*.38*velocity)%1,rad=12+q*63;ctx.beginPath();ctx.ellipse(347,552+q*16,rad,rad*.25,0,.1,Math.PI-.1);ctx.strokeStyle="rgba(234,251,230,"+((1-q)*(.18*pressure+.26*release))+")";ctx.lineWidth=1.2;ctx.stroke()}
+  for(let i=0;i<4;i++){const q=(i/4+t*.38*velocity)%1,rad=12+q*63;ctx.beginPath();ctx.ellipse(cinematic?PW*.52:347,552+q*16,rad,rad*.25,0,.1,Math.PI-.1);ctx.strokeStyle="rgba(234,251,230,"+((1-q)*(.18*pressure+.26*release))+")";ctx.lineWidth=1.2;ctx.stroke()}
  }
  ctx.restore();ctx.restore();
  ctx.setTransform(1,0,0,1,0,0);
@@ -640,8 +673,9 @@ function drawPhoto(w,h){
  // leaving the real spring scene, especially its central outlet, unmasked.
  let g=ctx.createLinearGradient(0,0,0,h);
  g.addColorStop(0,"rgba(9,23,22,.82)");g.addColorStop(.16,"rgba(9,23,22,.60)");g.addColorStop(.32,"rgba(9,23,22,.22)");g.addColorStop(.43,"rgba(9,23,22,0)");g.addColorStop(.70,"rgba(9,23,22,0)");g.addColorStop(.88,"rgba(9,23,22,.55)");g.addColorStop(1,"rgba(9,23,22,.90)");
- ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ if(!cinematic){ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
  canvas.dataset.renderer="photographic-water";
+ canvas.dataset.artwork=cinematic?"approved-cinematic":"archival-spring";
 }
 function touchRipple(e){
  const p=world(e);if(p.x<0||p.x>W||p.y>H||s.t-lastTouch<.065)return;
