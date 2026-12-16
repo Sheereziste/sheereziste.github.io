@@ -130,7 +130,7 @@
     if(next===running)return;
     running=next;
     clearTimeout(timer);slow=fast=0;
-    if(next){artwork.open?.();timer=setTimeout(expose,80);}
+    if(next){artwork.open?.();}
     else artwork?.close?.();
   }
   function setLanguage(value){
