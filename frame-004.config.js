@@ -3,5 +3,5 @@
   ready: true,
   title: ["The Obstructed Spring", "چشمهٔ در بند"],
   theme: "light",
-  thumbnail: "frame-004-thumb.webp",
+  thumbnail: "frame-004-spring.jpg",
 });
