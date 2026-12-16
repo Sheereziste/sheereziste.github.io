@@ -514,7 +514,7 @@ const photo=new Image(),plate=makeCanvas(1500,2000),pc=plate.getContext("2d");
 const backdrop=makeCanvas(300,400),bgc=backdrop.getContext("2d");
 const waterLayer=makeCanvas(PW,PH),wc=waterLayer.getContext("2d");
 const mask=makeCanvas(PW,PH),mc=mask.getContext("2d",{willReadFrequently:true});
-let waterOutline,maskData,liveWater=null,cpuWater=null,fallFilm=null;
+let waterOutline,maskData,liveWater=null,cpuWater=null,fallFilm=null,artworkSource=null;
 const sheetMask=makeCanvas(PW,PH),sc=sheetMask.getContext("2d");
 let flowClock=0;
 // The motion atlas contains 144 frames of a real waterfall, with the
@@ -604,10 +604,46 @@ maskData=mc.getImageData(0,0,PW,PH).data;
 configureWater();
 function waterAt(x,y){x=Math.floor(x);y=Math.floor(y);return x>=0&&x<PW&&y>=0&&y<PH&&maskData[(y*PW+x)*4+3]>100}
 const prng=rng(404911),glints=Array.from({length:180},()=>[prng(),prng(),prng(),prng()]);
+/* Remove the three decorative gold interaction ellipses embedded in the
+   approved still. This is a local, non-destructive reconstruction: sample
+   nearby water along each ellipse's normal, preserving the waterfall, rocks
+   and all other original pixels. It is performed once, not every frame. */
+function removeArtworkGuides(source){
+ const w=source.naturalWidth,h=source.naturalHeight,clean=makeCanvas(w,h),cx=clean.getContext("2d",{willReadFrequently:true});
+ cx.drawImage(source,0,0);
+ const image=cx.getImageData(0,0,w,h),d=image.data,original=new Uint8ClampedArray(d);
+ const fx=w/941,fy=h/1672;
+ const rings=[[505,935.5,179,43],[503,938,202,54],[511,944,246,65]];
+ function channel(x,y,k){
+  x=clamp(x,0,w-2);y=clamp(y,0,h-2);
+  const a=Math.floor(x),b=Math.floor(y),u=x-a,v=y-b,i=(b*w+a)*4+k;
+  return mix(mix(original[i],original[i+4],u),mix(original[i+w*4],original[i+w*4+4],u),v);
+ }
+ for(let y=Math.ceil(870*fy);y<Math.floor(1018*fy);y++)for(let x=Math.ceil(245*fx);x<Math.floor(780*fx);x++){
+  const px=x/fx,py=y/fy;
+  // Protect the real falling sheet and white water directly under it.
+  if(px>370&&px<640&&py<945)continue;
+  let dist=Infinity,nx=0,ny=0;
+  for(const [a,b,rx,ry] of rings){
+   const u=(px-a)/rx,v=(py-b)/ry,gx=u/rx,gy=v/ry,n=Math.hypot(gx,gy);
+   if(n<.00001)continue;
+   const q=Math.abs(u*u+v*v-1)/(2*n);
+   if(q<dist){dist=q;nx=gx/n;ny=gy/n;}
+  }
+  if(dist>=7)continue;
+  const amount=clamp((7-dist)/3.5,0,1),i=(y*w+x)*4;
+  for(let k=0;k<3;k++){
+   const values=[-7,-5,5,7].map(o=>channel(x+nx*o*fx,y+ny*o*fy,k)).sort((a,b)=>a-b);
+   d[i+k]=mix(original[i+k],(values[1]+values[2])*.5,amount);
+  }
+ }
+ cx.putImageData(image,0,0);return clean;
+}
 photo.onload=()=>{
  try{
   configureWater();
-  pc.drawImage(photo,0,0,plate.width,plate.height);
+  artworkSource=fullArtwork?removeArtworkGuides(photo):photo;
+  pc.drawImage(artworkSource,0,0,plate.width,plate.height);
   // Preserve the actual geological surface and natural colors; only subtle
   // color grading integrates this scene with the rest of the exhibition.
   if(!cinematic){const pixels=pc.getImageData(0,0,plate.width,plate.height),d=pixels.data;
@@ -624,8 +660,8 @@ photo.onload=()=>{
   bgc.filter="blur(12px)";bgc.drawImage(plate,-16,-16,332,432);bgc.filter="none";
   bgc.fillStyle="rgba(9,24,24,.34)";bgc.fillRect(0,0,300,400);
   if(fullArtwork){
-   fallFilm=createFallFilm(photo);
-   if(typeof studioGL==="function")liveWater=createLiveWater(photo,mask,sheetMask);
+   fallFilm=createFallFilm(artworkSource);
+   if(typeof studioGL==="function")liveWater=createLiveWater(artworkSource,mask,sheetMask);
   }
   photoReady=true;previewPending=true;if(!active)render();
  }catch{photoFailed=true;if(!active)render()}
@@ -782,7 +818,7 @@ function createFallFilm(source){
  const X=300,Y=748,WW=440,HH=310,quality=1.15;
  const w=Math.round(WW*quality),h=Math.round(HH*quality);
  const tex=makeCanvas(w,h),cx=tex.getContext("2d",{willReadFrequently:true});
- const sourceW=source.naturalWidth,sourceH=source.naturalHeight;
+ const sourceW=source.naturalWidth||source.width,sourceH=source.naturalHeight||source.height;
  cx.drawImage(source,X/941*sourceW,Y/1672*sourceH,WW/941*sourceW,HH/1672*sourceH,0,0,w,h);
  const original=cx.getImageData(0,0,w,h).data;
  const out=cx.createImageData(w,h),dst=out.data;
@@ -833,7 +869,7 @@ function createFallFilm(source){
    const v=travel*57-clock*49;
    const broad=grain(u,v),fine=grain(u*2.8+71,v*1.7),filament=grain(u*5.2+15,v*.72+53);
    const filmed=sampleFilm(p.filmX,p.filmY);
-   const detail=clamp(.48*broad+.32*fine+.20*filament+filmed*.37,0,1);
+   const detail=clamp(.44*broad+.30*fine+.26*filament+filmed*.43,0,1);
    const bright=Math.pow(clamp((detail-.24)/.76,0,1),2.1);
    const ribbon=smooth(.37,.75,detail)*(.65+.35*grain(u*1.1,v*.42));
    const wobble=(grain(u*.37,v*.49)-.5)*5.5;
@@ -842,7 +878,8 @@ function createFallFilm(source){
    const sy=clamp(y+(broad-.5)*(7+11*t),0,h-2),sx=clamp(x+wobble,0,w-2);
    const ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy,j=(iy*w+ix)*4;
    const shade=.34+.29*detail;
-   const glass=.14+bright*.78+ribbon*.33;
+   const edge=ease(1-Math.abs(lateral)*.65);
+   const glass=(.13+bright*.76+ribbon*.31)*(.80+.20*edge);
    // Impact foam is continuously born, spreads radially and dissolves.
    const theta=p.theta,radial=rr*20-clock*15;
    const foam1=grain(Math.cos(theta)*11+rr*3,radial);
@@ -850,7 +887,8 @@ function createFallFilm(source){
    const foam3=grain(ax*39-clock*1.6,ay*30-clock*11);
    const foam=smooth(.39,.79,.48*foam1+.32*foam2+.20*foam3+sampleFilm(p.foamX,p.foamY)*.18);
    const spread=(1-smooth(.35,1.,rr))*strength;
-   const foamLight=clamp((.15+.80*foam)*spread,0,.96);
+   const aeration=grain(ax*62+clock*2.7,ay*43-clock*13);
+   const foamLight=clamp((.12+.76*foam+.12*aeration)*spread,0,.96);
    const blend=clamp(Math.max(stream,impact)*.92,0,1);
    for(let z=0;z<3;z++){
     const row0=mix(original[j+z],original[j+4+z],fx);
@@ -858,7 +896,7 @@ function createFallFilm(source){
     const photo=mix(row0,row1,fy);
     // Shadowed water is translucent; specular filaments are silver-blue.
     const film=photo*shade+[166,210,231][z]*glass*strength;
-    const pool=original[k+z]*(.58+.30*foam)+[190,220,224][z]*foamLight*.67;
+    const pool=original[k+z]*(.63+.27*foam)+[190,220,224][z]*foamLight*.62;
     const component=mix(film,pool,impact/(stream+impact+.001));
     dst[k+z]=clamp(component,0,255);
    }
@@ -870,20 +908,33 @@ function createFallFilm(source){
   ctx.drawImage(frame,X/941*PW,Y/1672*PH,WW/941*PW,HH/1672*PH);
  }};
 }
-const spraySeed=rng(404802),spray=Array.from({length:96},()=>[spraySeed(),spraySeed(),spraySeed(),spraySeed()]);
+const spraySeed=rng(404802),spray=Array.from({length:112},()=>Array.from({length:6},()=>spraySeed()));
 function drawSpringSpray(t,release,pressure){
  if(!fullArtwork||reduce.matches)return;
- const x0=PW*.535,y0=PH*.558,energy=1+.8*release-.35*pressure;
+ const x0=PW*.535,y0=PH*.558,energy=1+.8*release-.35*pressure,g=240;
  for(const p of spray){
-  const life=.42+p[2]*.64,age=((flowClock*(.82+p[3]*.28)+p[0]*12)%life);
-  const u=age/life,dir=(p[1]-.5)*2,vx=dir*(14+p[2]*58)*energy,vy=-(20+p[3]*68)*energy;
-  const x=x0+(p[0]-.5)*43+vx*age,y=y0+vy*age+95*age*age;
-  if(y>y0+12)continue;
-  const opacity=Math.sin(Math.PI*u)*(.12+.46*p[3])*(.75+.25*energy),rad=.24+p[2]*.74;
-  ctx.beginPath();ctx.ellipse(x,y,rad,rad*(1.15+Math.abs(vy+190*age)*.012),dir*.36,0,Math.PI*2);
-  ctx.fillStyle="rgba(226,249,249,"+clamp(opacity,0,.8)+")";ctx.fill();
+  const dir=(p[1]-.5)*2,vx=dir*(12+p[2]*57)*energy,vy=-(17+p[3]*72)*energy;
+  const flight=-2*vy/g,cycle=flight+.08+p[4]*.42;
+  const age=(flowClock*(.82+p[5]*.28)+p[0]*23)%cycle;
+  if(age>flight+.12)continue;
+  const spawn=x0+(p[0]-.5)*37,rad=.18+p[2]*.74;
+  if(age<=flight){
+   const x=spawn+vx*age,y=y0+vy*age+.5*g*age*age;
+   const fade=ease(age/.055)*ease((flight-age)/.07);
+   const op=(.16+.44*p[3])*fade;
+   const speed=Math.hypot(vx,vy+g*age);
+   ctx.beginPath();ctx.ellipse(x,y,rad,rad*(1+speed*.008),-Math.atan2(vx,vy+g*age),0,Math.PI*2);
+   ctx.fillStyle="rgba(215,240,240,"+clamp(op,0,.74)+")";ctx.fill();
+   if(rad>.65){ctx.beginPath();ctx.arc(x-.18,y-.32,rad*.30,0,Math.PI*2);ctx.fillStyle="rgba(255,255,247,"+op*.72+")";ctx.fill();}
+  }else{
+   // A tiny transient contact glint where an individual drop returns.
+   const q=(age-flight)/.12,x=spawn+vx*flight;
+   ctx.beginPath();ctx.ellipse(x,y0,rad+q*1.6,(rad+q*1.6)*.28,0,0,Math.PI*2);
+   ctx.strokeStyle="rgba(219,245,237,"+(.18*(1-q))+")";ctx.lineWidth=.4;ctx.stroke();
+  }
  }
 }
+
 function drawPhoto(w,h){
  const t=reduce.matches?0:s.t;
  const release=s.phase===4?Math.exp(-s.phaseTime*.85):0;
@@ -903,11 +954,11 @@ function drawPhoto(w,h){
  if(gpu)ctx.drawImage(gpu,0,0,w,h);
  ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
- if(!gpu)ctx.drawImage(cinematic?photo:plate,0,0,PW,PH);
+ if(!gpu)ctx.drawImage(cinematic?artworkSource:plate,0,0,PW,PH);
  // Masked displacement of real photographic water: the rock, plants and
  // protruding banks remain stationary. Each strip samples the original plate.
  if(!gpu&&fullArtwork&&!reduce.matches){
-  if(!cpuWater)cpuWater=createCPUWater(photo,mask,sheetMask);
+  if(!cpuWater)cpuWater=createCPUWater(artworkSource,mask,sheetMask);
   const layer=cpuWater.draw(t,flowClock,pressure,release,reduce.matches);
   if(layer)ctx.drawImage(layer,0,0,PW,PH);
  }else if(!gpu&&!reduce.matches){
@@ -948,17 +999,9 @@ function drawPhoto(w,h){
    }
   }
  }
- // The invitation is a quiet capillary ripple at the water's source.
- if(s.phase===0&&!blocked&&!fullArtwork){
-  for(let i=0;i<2;i++){
-   const q=reduce.matches?.35+i*.35:(t*.30+i*.5)%1,rad=12+q*54;
-   ctx.beginPath();ctx.ellipse(cinematic?PW*.52:340,545,rad,rad*.28,0,0,Math.PI*2);
-   ctx.strokeStyle="rgba(247,220,166,"+((1-q)*.65)+")";ctx.lineWidth=1.4;ctx.stroke();
-  }
- }
- if(pressure>.05||release>.05){
-  for(let i=0;i<4;i++){const q=(i/4+t*.38*velocity)%1,rad=12+q*63;ctx.beginPath();ctx.ellipse(cinematic?PW*.52:347,552+q*16,rad,rad*.25,0,.1,Math.PI-.1);ctx.strokeStyle="rgba(234,251,230,"+((1-q)*(.18*pressure+.26*release))+")";ctx.lineWidth=1.2;ctx.stroke()}
- }
+ // No decorative or instructional rings. The pool moves continuously
+ // and touch-generated waves above are the only explicit contact response.
+
  ctx.restore();
  if(fullArtwork&&fallFilm&&!reduce.matches){fallFilm.paint(ctx,t,flowClock,pressure,release);}
  drawSpringSpray(t,release,pressure);ctx.restore();
@@ -984,6 +1027,8 @@ function drawPhoto(w,h){
  canvas.dataset.waterEngine=gpu?"webgl2-surface":fullArtwork?"canvas-surface":"canvas-optical";
  canvas.dataset.cascade=fallFilm&&!reduce.matches?"advected-film":"still";
  canvas.dataset.flowFootage=filmedFlow?"loaded":"procedural";
+ canvas.dataset.guideRings="off";
+ canvas.dataset.artworkCleanup=fullArtwork?"local-reconstruction":"none";
  canvas.dataset.filmTime=String(flowClock);
  canvas.dataset.photoView=JSON.stringify([ox,oy,dw,dh]);
  canvas.dataset.artwork=fullArtwork?"fullscreen-cinematic":cinematic?"approved-cinematic":"archival-spring";
