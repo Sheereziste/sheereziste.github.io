@@ -517,6 +517,22 @@ const mask=makeCanvas(PW,PH),mc=mask.getContext("2d",{willReadFrequently:true});
 let waterOutline,maskData,liveWater=null,cpuWater=null,fallFilm=null;
 const sheetMask=makeCanvas(PW,PH),sc=sheetMask.getContext("2d");
 let flowClock=0;
+// The motion atlas contains 144 frames of a real waterfall, with the
+// stationary surroundings removed. It is local and requires no autoplay.
+let filmedFlow=null;
+const flowImage=new Image();
+flowImage.onload=()=>{
+ try{
+  if(flowImage.naturalWidth!==1152||flowImage.naturalHeight!==2304)return;
+  const atlas=makeCanvas(1152,2304),ac=atlas.getContext("2d",{willReadFrequently:true});
+  ac.drawImage(flowImage,0,0);
+  const rgba=ac.getImageData(0,0,1152,2304).data;
+  filmedFlow=new Uint8Array(1152*2304);
+  for(let i=0;i<filmedFlow.length;i++)filmedFlow[i]=rgba[i*4];
+ }catch{}
+};
+flowImage.src="frame-004-flow-film.webp";
+
 function configureWater(){
  PW=cinematic?941/1672*PH:750;
  // Integer texture dimensions; all interaction geometry uses the same space.
@@ -763,7 +779,7 @@ function createCPUWater(source,waterMask,fallMask){
    along its curved gravitational trajectory; the impact has its own moving
    foam field. Only this small region is recomputed each paint. */
 function createFallFilm(source){
- const X=300,Y=748,WW=440,HH=310,quality=1.5;
+ const X=300,Y=748,WW=440,HH=310,quality=1.15;
  const w=Math.round(WW*quality),h=Math.round(HH*quality);
  const tex=makeCanvas(w,h),cx=tex.getContext("2d",{willReadFrequently:true});
  const sourceW=source.naturalWidth,sourceH=source.naturalHeight;
@@ -795,21 +811,29 @@ function createFallFilm(source){
   // Travel time from an accelerating fall; features pass every point only
   // once and reach the splash, with no sinusoidal up-and-down motion.
   const travel=(Math.sqrt(.34*.34+2*2.9*t)-.34)/2.9;
-  pixels.push({k,x,y,px,py,t,lateral,stream,impact,ax,ay,rr,travel});
+  const theta=Math.atan2(ay,ax);
+  const filmX=clamp(Math.round((lateral*.42+.5)*95),0,95),filmY=clamp(Math.round(t*191),0,191);
+  const foamX=clamp(Math.round((theta/Math.PI*.49+.5)*95),0,95),foamY=clamp(Math.round(rr*191),0,191);
+  pixels.push({k,x,y,px,py,t,lateral,stream,impact,ax,ay,rr,travel,theta,filmX,filmY,foamX,foamY});
  }
  let previous=-Infinity;
  return {draw(time,clock,pressure,release){
   if(time<previous)previous=-Infinity;
-  if(time-previous<1/55)return tex;
+  if(time-previous<1/30)return tex;
   previous=time;
   const strength=clamp(1+.55*release-.30*pressure,.65,1.65);
+  const phase=((clock*24)%144+144)%144,frame=Math.floor(phase),next=(frame+1)%144,fraction=phase-frame;
+  const offset=j=>Math.floor(j/12)*192*1152+(j%12)*96;
+  const aa=offset(frame),bb=offset(next);
+  const sampleFilm=(x,y)=>filmedFlow?(mix(filmedFlow[aa+y*1152+x],filmedFlow[bb+y*1152+x],fraction)-128)/127:0;
   for(const p of pixels){
    const {k,x,y,t,lateral,stream,impact,ax,ay,rr,travel}=p;
    // Advect stretched turbulence downstream in travel-time coordinates.
    const u=lateral*24+grain(lateral*8,travel*9-clock*3)*1.8;
    const v=travel*57-clock*49;
    const broad=grain(u,v),fine=grain(u*2.8+71,v*1.7),filament=grain(u*5.2+15,v*.72+53);
-   const detail=.48*broad+.32*fine+.20*filament;
+   const filmed=sampleFilm(p.filmX,p.filmY);
+   const detail=clamp(.48*broad+.32*fine+.20*filament+filmed*.37,0,1);
    const bright=Math.pow(clamp((detail-.24)/.76,0,1),2.1);
    const ribbon=smooth(.37,.75,detail)*(.65+.35*grain(u*1.1,v*.42));
    const wobble=(grain(u*.37,v*.49)-.5)*5.5;
@@ -820,14 +844,14 @@ function createFallFilm(source){
    const shade=.34+.29*detail;
    const glass=.14+bright*.78+ribbon*.33;
    // Impact foam is continuously born, spreads radially and dissolves.
-   const theta=Math.atan2(ay,ax),radial=rr*20-clock*15;
+   const theta=p.theta,radial=rr*20-clock*15;
    const foam1=grain(Math.cos(theta)*11+rr*3,radial);
    const foam2=grain(Math.sin(theta)*19+41,radial*1.8+22);
    const foam3=grain(ax*39-clock*1.6,ay*30-clock*11);
-   const foam=smooth(.39,.79,.48*foam1+.32*foam2+.20*foam3);
+   const foam=smooth(.39,.79,.48*foam1+.32*foam2+.20*foam3+sampleFilm(p.foamX,p.foamY)*.18);
    const spread=(1-smooth(.35,1.,rr))*strength;
    const foamLight=clamp((.15+.80*foam)*spread,0,.96);
-   const blend=clamp(Math.max(stream,impact)*.96,0,1);
+   const blend=clamp(Math.max(stream,impact)*.92,0,1);
    for(let z=0;z<3;z++){
     const row0=mix(original[j+z],original[j+4+z],fx);
     const row1=mix(original[j+w*4+z],original[j+w*4+4+z],fx);
@@ -836,7 +860,7 @@ function createFallFilm(source){
     const film=photo*shade+[166,210,231][z]*glass*strength;
     const pool=original[k+z]*(.58+.30*foam)+[190,220,224][z]*foamLight*.67;
     const component=mix(film,pool,impact/(stream+impact+.001));
-    dst[k+z]=clamp(mix(original[k+z],component,blend),0,255);
+    dst[k+z]=clamp(component,0,255);
    }
    dst[k+3]=Math.round(255*blend);
   }
@@ -925,7 +949,7 @@ function drawPhoto(w,h){
   }
  }
  // The invitation is a quiet capillary ripple at the water's source.
- if(s.phase===0&&!blocked){
+ if(s.phase===0&&!blocked&&!fullArtwork){
   for(let i=0;i<2;i++){
    const q=reduce.matches?.35+i*.35:(t*.30+i*.5)%1,rad=12+q*54;
    ctx.beginPath();ctx.ellipse(cinematic?PW*.52:340,545,rad,rad*.28,0,0,Math.PI*2);
@@ -959,6 +983,7 @@ function drawPhoto(w,h){
  canvas.dataset.renderer="photographic-water";
  canvas.dataset.waterEngine=gpu?"webgl2-surface":fullArtwork?"canvas-surface":"canvas-optical";
  canvas.dataset.cascade=fallFilm&&!reduce.matches?"advected-film":"still";
+ canvas.dataset.flowFootage=filmedFlow?"loaded":"procedural";
  canvas.dataset.filmTime=String(flowClock);
  canvas.dataset.photoView=JSON.stringify([ox,oy,dw,dh]);
  canvas.dataset.artwork=fullArtwork?"fullscreen-cinematic":cinematic?"approved-cinematic":"archival-spring";
