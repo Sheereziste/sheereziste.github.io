@@ -79,3 +79,52 @@ body[data-frame-id="4"] .studio-language{color:#f5e7cc;background:#0d2523d9;bord
  body[data-frame-id="4"] #living-poem .living-caption .invitation:empty{display:none}
 }
 @media(prefers-contrast:more){body[data-frame-id="4"] #living-poem .living-caption{background:#102321;border-color:#e4c69d}}
+
+/* The approved portrait artwork: no floating caption card. Let the
+   photograph remain uninterrupted and use independent live controls. */
+@media(orientation:portrait){
+ body[data-frame-id="4"] #living-poem #emerging-poem{
+  top:15.8dvh;width:90vw;max-width:680px;padding:0;max-height:23dvh;
+ }
+ body[data-frame-id="4"] #living-poem #poem-lines[lang="fa"]{
+  font-size:clamp(15px,4.35vw,25px);line-height:1.75;
+ }
+ body[data-frame-id="4"] #living-poem .poem-rule{
+  width:30px;margin:0 auto 9px;background:#d9a05f;
+ }
+ body[data-frame-id="4"] #living-poem .living-caption{
+  position:absolute;left:5vw;right:5vw;bottom:max(10px,env(safe-area-inset-bottom,0px));
+  width:auto;max-width:none;transform:none;margin:0;box-sizing:border-box;
+  padding:0;display:grid;grid-template-columns:1fr;
+  grid-template-areas:"title" "hint" "actions";grid-template-rows:auto minmax(34px,auto) 44px;
+  row-gap:clamp(7px,1.3dvh,14px);border:none;background:none;box-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;direction:ltr;align-items:center;
+  pointer-events:none;
+ }
+ body[data-frame-id="4"] #living-poem .living-caption strong{
+  grid-area:title;justify-self:end;text-align:right;color:#f5e7cc;pointer-events:none;
+  font-size:12px;
+ }
+ html[lang="fa"] body[data-frame-id="4"] #living-poem .living-caption strong{direction:rtl;font-size:clamp(12px,3.2vw,17px)}
+ body[data-frame-id="4"] #living-poem .living-caption .invitation{
+  grid-area:hint;justify-self:center;text-align:center;width:100%;margin:0;
+  color:#fff1db;pointer-events:none;
+ }
+ html[lang="fa"] body[data-frame-id="4"] #living-poem .living-caption .invitation{direction:rtl;font-size:clamp(13px,3.6vw,19px)}
+ body[data-frame-id="4"] #living-poem .living-caption .invitation:empty{display:block;min-height:34px}
+ body[data-frame-id="4"] #living-poem .living-actions{
+  grid-area:actions;justify-self:start;display:flex;flex-direction:row;gap:12px;pointer-events:auto;
+ }
+ body[data-frame-id="4"] #living-poem .living-actions button{
+  border:none;background:transparent;box-shadow:none;color:#f5e7cc;
+ }
+ body[data-frame-id="4"] #living-poem .living-actions #living-reset{order:-1}
+ body[data-frame-id="4"] #living-poem .living-actions #living-sound{position:relative}
+ body[data-frame-id="4"] #living-poem .living-actions #living-sound::before{
+  content:"";position:absolute;left:-6px;top:11px;height:22px;border-left:1px solid #e8c89f45;
+ }
+ body[data-frame-id="4"] #living-poem .living-actions svg{width:26px;height:26px;stroke-width:1.5}
+}
+@media(prefers-contrast:more) and (orientation:portrait){
+ body[data-frame-id="4"] #living-poem .living-caption{background:#102321d9;border-radius:12px}
+}
