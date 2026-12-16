@@ -70,15 +70,18 @@
   let timer=0;
   function expose(){
     if(!running||!scene)return;
-    timer=setTimeout(expose,360);
+    timer=setTimeout(expose,650);
     const box=scene.getBoundingClientRect();
     if(!box.width||!box.height||!scene.width||!scene.height)return;
+    meter.clearRect(0,0,160,96);
+    meter.fillStyle=getComputedStyle(document.getElementById("living-poem")||document.body).backgroundColor;
+    meter.fillRect(0,0,160,96);
     meter.drawImage(scene,0,0,160,96);
     const pixels=meter.getImageData(0,0,160,96).data;
     const sx=160/box.width,sy=96/box.height;
     for(const paint of palettes.values())paint.clear();
     for(const node of document.querySelectorAll("#poem-lines p,.living-caption strong,.living-caption .invitation,.living-actions button")){
-      if(palettes.size && !node.matches("button")){
+      if(false && palettes.size && !node.matches("button")){
         for(const word of wordRanges(node)){
           const tone=measure(word,word.getClientRects());
           if(tone)palettes.get(tone.name+(tone.mixed?"-edge":"")).add(word);
@@ -108,7 +111,7 @@
       if(!n)return;
       const mean=sum/n,prior=exposure.get(node);
       const level=prior?prior.level*.45+mean*.55:mean;
-      const pale=level<(prior?(prior.pale ? .205 : .155):.18);
+      const pale=level<(prior?(prior.pale ? .24 : .13):.18);
       const mixed=squares/n-mean*mean>.004||Math.abs(level-.18)<.075;
       exposure.set(node,{level,pale});
       return {name:pale?"ivory":"ink",mixed};
@@ -130,7 +133,7 @@
     if(next===running)return;
     running=next;
     clearTimeout(timer);slow=fast=0;
-    if(next){artwork.open?.();}
+    if(next){artwork.open?.();timer=setTimeout(expose,80);}
     else artwork?.close?.();
   }
   function setLanguage(value){
