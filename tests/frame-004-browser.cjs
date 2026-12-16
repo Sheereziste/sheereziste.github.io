@@ -29,7 +29,7 @@ const fs=require("node:fs");
       });
       assert(pixels>100,"Photographic canvas contains varied real pixels");
       const engine=await page.locator("#ink").getAttribute("data-water-engine");
-      assert(["webgl2-surface","canvas-optical"].includes(engine),"Live water engine must be active");
+      assert(["webgl2-surface","canvas-surface"].includes(engine),"Live water engine must be active");
       // Compare real sampled pixels rather than just a renderer label.
       const sample=()=>page.evaluate(()=>{
         const a=document.querySelector("#ink"),cx=a.getContext("2d"),w=a.width,h=a.height;
