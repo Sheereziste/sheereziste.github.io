@@ -128,3 +128,18 @@ body[data-frame-id="4"] .studio-language{color:#f5e7cc;background:#0d2523d9;bord
 @media(prefers-contrast:more) and (orientation:portrait){
  body[data-frame-id="4"] #living-poem .living-caption{background:#102321d9;border-radius:12px}
 }
+
+/* Frame 004 must cover the entire exhibition stage, independent of orientation. */
+body[data-frame-id="4"],body[data-frame-id="4"] #frame-stage,
+body[data-frame-id="4"] #living-poem,
+body[data-frame-id="4"] #living-poem > figure,
+body[data-frame-id="4"] #living-poem .scene,
+body[data-frame-id="4"] #living-poem #ink{
+ position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;
+ max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;
+}
+body[data-frame-id="4"] #living-poem #ink{display:block;object-fit:cover}
+@media(orientation:portrait){
+ html[dir="rtl"] body[data-frame-id="4"] #living-poem .living-caption{transform:none}
+ body[data-frame-id="4"] #living-poem .living-caption{inset-inline-start:5vw;inset-inline-end:5vw}
+}
