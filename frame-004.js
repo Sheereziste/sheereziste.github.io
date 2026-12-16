@@ -1,5 +1,5 @@
-// Frame 004 — The Obstructed Spring. Local procedural artwork and optional synthesized water ambience.
-// Artistically motivated mass balance, cached geological relief, live refraction and optical droplet lenses.
+// Frame 004 — The Obstructed Spring. Photographic spring environment with live water optics.
+// Photograph: Richard Justis / Cache Valley Visitor's Bureau, NARA 7720247 (public domain).
 // World coordinates: 1600 × 1000; rendering and fixed-step simulation are separate.
 (() => {
 "use strict";
@@ -400,6 +400,7 @@ function createSpringOptics2D(W,H,outlets){
   return {draw,fronds,glass:springGlass({bank,floor,margin,rock,heights,hydration,shore,outlets})};
 }
 
+function createFallback(){
 const optics=createSpringOptics2D(W,H,outlets);
 // Reference-inspired limestone spring: mineral relief, fractured bedding,
 // a recessed outlet and shallow water. The geological plate is baked once.
@@ -504,7 +505,125 @@ function livingSource(){
  }
  for(const r of gestureRipples){const q=Math.max(0,1-(s.t-r.time)/1.8);if(!q)continue;const rad=8+(1-q)*120;ctx.beginPath();ctx.ellipse(r.x,r.y,rad,rad*.30,0,0,Math.PI*2);ctx.strokeStyle="rgba(222,248,234,"+(q*.63)+")";ctx.lineWidth=1.5;ctx.stroke()}
 }
-function touchRipple(e){const p=world(e);if(p.y<620||p.y>H||p.x<0||p.x>W||s.t-lastTouch<.065)return;lastTouch=s.t;gestureRipples.push({x:p.x,y:p.y,time:s.t});if(gestureRipples.length>32)gestureRipples.shift()}
+return {optics,livingSource};
+}
+let fallback=null,photoReady=false,photoFailed=false;
+const PW=750,PH=1000,WX=675;
+const photo=new Image(),plate=makeCanvas(1500,2000),pc=plate.getContext("2d");
+const backdrop=makeCanvas(300,400),bgc=backdrop.getContext("2d");
+const waterLayer=makeCanvas(PW,PH),wc=waterLayer.getContext("2d");
+const mask=makeCanvas(PW,PH),mc=mask.getContext("2d",{willReadFrequently:true});
+const waterOutline=new Path2D();
+waterOutline.moveTo(306,511);waterOutline.bezierCurveTo(348,500,384,507,398,528);
+waterOutline.bezierCurveTo(422,548,438,557,430,585);
+waterOutline.bezierCurveTo(419,630,437,644,472,684);
+waterOutline.bezierCurveTo(506,716,562,731,623,749);
+waterOutline.bezierCurveTo(670,765,706,756,750,749);
+waterOutline.lineTo(750,1000);waterOutline.lineTo(0,1000);waterOutline.lineTo(0,787);
+waterOutline.bezierCurveTo(75,715,111,673,160,623);
+waterOutline.bezierCurveTo(196,580,207,558,253,540);
+waterOutline.bezierCurveTo(278,531,287,515,306,511);waterOutline.closePath();
+// Still water under the overhang, behind the foreground boulder.
+waterOutline.moveTo(510,488);waterOutline.quadraticCurveTo(569,477,620,477);
+waterOutline.lineTo(667,472);waterOutline.lineTo(650,490);waterOutline.lineTo(525,511);
+waterOutline.closePath();
+mc.filter="blur(7px)";mc.fillStyle="#fff";mc.fill(waterOutline);mc.filter="none";
+const maskData=mc.getImageData(0,0,PW,PH).data;
+function waterAt(x,y){x=Math.floor(x);y=Math.floor(y);return x>=0&&x<PW&&y>=0&&y<PH&&maskData[(y*PW+x)*4+3]>100}
+const prng=rng(404911),glints=Array.from({length:180},()=>[prng(),prng(),prng(),prng()]);
+photo.onload=()=>{
+ try{
+  pc.drawImage(photo,0,0,plate.width,plate.height);
+  // Preserve the actual geological surface and natural colors; only subtle
+  // color grading integrates this scene with the rest of the exhibition.
+  pc.fillStyle="rgba(20,40,39,.09)";pc.fillRect(0,0,plate.width,plate.height);
+  bgc.filter="blur(12px)";bgc.drawImage(plate,-16,-16,332,432);bgc.filter="none";
+  bgc.fillStyle="rgba(9,24,24,.34)";bgc.fillRect(0,0,300,400);
+  photoReady=true;previewPending=true;if(!active)render();
+ }catch{photoFailed=true;if(!active)render()}
+};
+photo.onerror=()=>{photoFailed=true;previewPending=true;if(!active)render()};
+photo.src="frame-004-spring.jpg";
+function drawPhoto(w,h){
+ const t=reduce.matches?0:s.t;
+ const release=s.phase===4?Math.exp(-s.phaseTime*.85):0;
+ const pressure=s.pressure/.13,velocity=1+release*.55-pressure*.25;
+ const scale=Math.max(h/PH,Math.min(w,h*1.04)/PW);
+ const dw=PW*scale,dh=PH*scale;
+ const ox=dw>w?clamp(w/2-410*scale,w-dw,0):(w-dw)/2;
+ const oy=clamp(h/2-540*scale,h-dh,0);
+ view={scale,x:ox-WX*scale,y:oy};
+ ctx.setTransform(1,0,0,1,0,0);
+ ctx.fillStyle="#182c2b";ctx.fillRect(0,0,w,h);
+ if(dw<w){
+  const k=Math.max(w/300,h/400);
+  ctx.drawImage(backdrop,(w-300*k)/2,(h-400*k)/2,300*k,400*k);
+ }
+ ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
+ ctx.drawImage(plate,0,0,PW,PH);
+ // Masked displacement of real photographic water: the rock, plants and
+ // protruding banks remain stationary. Each strip samples the original plate.
+ if(!reduce.matches){
+  wc.clearRect(0,0,PW,PH);
+  for(let y=463;y<PH;y+=8){
+   const depth=clamp((y-463)/537,0,1),band=Math.min(10,PH-y);
+   const shift=(.6+depth*2.7)*(Math.sin(y*.049+t*4.6*velocity)+.46*Math.sin(y*.12-t*3.1));
+   const rise=(.35+depth*1.8)*Math.sin(y*.07-t*6*velocity);
+   const sy=clamp(y+rise,0,PH-band);
+   wc.drawImage(plate,0,sy*2,1500,band*2,shift,y,PW,band);
+  }
+  wc.globalCompositeOperation="destination-in";wc.drawImage(mask,0,0);wc.globalCompositeOperation="source-over";
+  ctx.globalAlpha=.72;ctx.drawImage(waterLayer,0,0);ctx.globalAlpha=1;
+ }
+ ctx.save();ctx.clip(waterOutline);
+ // Fine broken specular highlights travel out of the spring, conforming
+ // to the photographed stream instead of drawing a synthetic waterfall.
+ for(const p of glints){
+  const q=reduce.matches?p[1]:(p[1]+t*(.105+p[2]*.07)*velocity)%1;
+  const y=505+q*505;
+  const center=315+q*39,spread=44+q*275;
+  const x=center+(p[0]-.5)*spread*2;
+  if(!waterAt(x,y))continue;
+  const length=3+p[3]*13+q*12,alpha=(.08+.16*p[2])*(.3+.7*Math.sin(q*Math.PI))*(.8+release*.2);
+  ctx.beginPath();ctx.moveTo(x-length*.5,y);ctx.quadraticCurveTo(x,y-1.6-q*1.2,x+length*.5,y+.5);
+  ctx.strokeStyle="rgba(239,249,230,"+alpha+")";ctx.lineWidth=.6+p[0]*.9;ctx.stroke();
+ }
+ // Touch waves use paired bright/dark arcs with perspective and breakup.
+ for(const r of gestureRipples){
+  const age=s.t-r.time,q=clamp(1-age/1.8,0,1);if(!q)continue;
+  const x=r.x-WX,y=r.y,rad=6+age*73,flat=.19+.18*clamp((y-500)/500,0,1);
+  for(let j=0;j<2;j++){
+   const radius=rad-j*7;if(radius<2)continue;
+   for(let a=0;a<5;a++){
+    const angle=a*Math.PI*2/5+Math.sin(r.x*.06+a)*.13;
+    ctx.beginPath();ctx.ellipse(x,y+age*8+j*.9,radius,radius*flat,0,angle,angle+.87);
+    ctx.strokeStyle=j?"rgba(9,28,26,"+(q*.24)+")":"rgba(244,251,232,"+(q*.50)+")";ctx.lineWidth=j?1.5:1.2;ctx.stroke();
+   }
+  }
+ }
+ // The invitation is a quiet capillary ripple at the water's source.
+ if(s.phase===0&&!blocked){
+  const q=reduce.matches?.5:(t*.38)%1,rad=12+q*42;
+  ctx.beginPath();ctx.ellipse(340,545,rad,rad*.28,0,0,Math.PI*2);
+  ctx.strokeStyle="rgba(244,237,201,"+((1-q)*.58)+")";ctx.lineWidth=1.5;ctx.stroke();
+ }
+ if(pressure>.05||release>.05){
+  for(let i=0;i<4;i++){const q=(i/4+t*.38*velocity)%1,rad=12+q*63;ctx.beginPath();ctx.ellipse(347,552+q*16,rad,rad*.25,0,.1,Math.PI-.1);ctx.strokeStyle="rgba(234,251,230,"+((1-q)*(.18*pressure+.26*release))+")";ctx.lineWidth=1.2;ctx.stroke()}
+ }
+ ctx.restore();ctx.restore();
+ ctx.setTransform(1,0,0,1,0,0);
+ // Restrained optical vignette keeps the poetry and controls readable while
+ // leaving the real spring scene, especially its central outlet, unmasked.
+ let g=ctx.createLinearGradient(0,0,0,h);
+ g.addColorStop(0,"rgba(9,23,22,.55)");g.addColorStop(.24,"rgba(9,23,22,.24)");g.addColorStop(.43,"rgba(9,23,22,0)");g.addColorStop(.75,"rgba(9,23,22,0)");g.addColorStop(1,"rgba(9,23,22,.69)");
+ ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ canvas.dataset.renderer="photographic-water";
+}
+function touchRipple(e){
+ const p=world(e);if(p.x<0||p.x>W||p.y>H||s.t-lastTouch<.065)return;
+ if(photoReady?!waterAt(p.x-WX,p.y):p.y<620)return;
+ lastTouch=s.t;gestureRipples.push({x:p.x,y:p.y,time:s.t});if(gestureRipples.length>32)gestureRipples.shift();
+}
 
 const lens=makeCanvas(64,64),lc=lens.getContext('2d');
 function resize(){
@@ -537,6 +656,10 @@ function droplet(x,y,r,stretch,attached){
 function render(){
  if(!ctx||!canvas.width||!canvas.height)return;
  const w=canvas.width,h=canvas.height;
+ if(photoReady){drawPhoto(w,h);return}
+ if(!photoFailed){ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#182c2b";ctx.fillRect(0,0,w,h);return}
+ if(!fallback)fallback=createFallback();
+ const {optics,livingSource}=fallback;
  view=springCamera(w,h,s.camera,s.t,reduce.matches);
  const {scale,x,y}=view;
  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#253c36";ctx.fillRect(0,0,w,h);
@@ -595,7 +718,7 @@ function tick(now){
  audioLevel();
  // Keep simulation at fixed steps; cap painting on very costly devices,
  // without letting rendering performance change the order of the verses.
- if(!frameTime||now-frameTime>=1000/60-1){render();frameTime=now;if(previewPending&&canvas.width>20&&canvas.height>20){previewPending=false;preview()}}
+ if(!frameTime||now-frameTime>=1000/60-1){render();frameTime=now;if(previewPending&&(photoReady||photoFailed)&&canvas.width>20&&canvas.height>20){previewPending=false;preview()}}
  raf=requestAnimationFrame(tick);
 }
 function world(e){const b=canvas.getBoundingClientRect();return {x:((e.clientX-b.left)*canvas.width/b.width-view.x)/view.scale,y:((e.clientY-b.top)*canvas.height/b.height-view.y)/view.scale}}
