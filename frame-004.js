@@ -514,12 +514,14 @@ const photo=new Image(),plate=makeCanvas(1500,2000),pc=plate.getContext("2d");
 const backdrop=makeCanvas(300,400),bgc=backdrop.getContext("2d");
 const waterLayer=makeCanvas(PW,PH),wc=waterLayer.getContext("2d");
 const mask=makeCanvas(PW,PH),mc=mask.getContext("2d",{willReadFrequently:true});
-let waterOutline,maskData;
+let waterOutline,maskData,liveWater=null;
+const sheetMask=makeCanvas(PW,PH),sc=sheetMask.getContext("2d");
+let flowClock=0;
 function configureWater(){
  PW=cinematic?941/1672*PH:750;
  // Integer texture dimensions; all interaction geometry uses the same space.
  PW=Math.round(PW);plate.width=PW*2;plate.height=PH*2;
- waterLayer.width=mask.width=PW;waterLayer.height=mask.height=PH;
+ waterLayer.width=mask.width=sheetMask.width=PW;waterLayer.height=mask.height=sheetMask.height=PH;
  if(cinematic){
   // Calibrated against the approved 941 × 1672 portrait composition.
   waterOutline=new Path2D();
@@ -536,7 +538,32 @@ function configureWater(){
   waterOutline.bezierCurveTo(...p(274,1056),...p(230,982),...p(181,937));
   waterOutline.bezierCurveTo(...p(220,916),...p(316,922),...p(389,896));
   waterOutline.bezierCurveTo(...p(419,861),...p(421,817),...p(402,772));waterOutline.closePath();
-  mc.filter="blur(5px)";mc.fillStyle="#fff";mc.fill(waterOutline);mc.filter="none";
+  if(fullArtwork){
+   waterOutline=new Path2D();
+   waterOutline.moveTo(...p(402,770));
+   waterOutline.bezierCurveTo(...p(439,761),...p(479,790),...p(503,847));
+   waterOutline.bezierCurveTo(...p(517,889),...p(523,907),...p(566,917));
+   waterOutline.bezierCurveTo(...p(662,926),...p(735,907),...p(782,918));
+   waterOutline.bezierCurveTo(...p(847,928),...p(903,925),...p(941,919));
+   waterOutline.lineTo(...p(941,1672));waterOutline.lineTo(...p(347,1672));
+   waterOutline.bezierCurveTo(...p(363,1617),...p(379,1550),...p(355,1474));
+   waterOutline.bezierCurveTo(...p(350,1412),...p(395,1380),...p(450,1361));
+   waterOutline.bezierCurveTo(...p(463,1317),...p(431,1278),...p(390,1249));
+   waterOutline.bezierCurveTo(...p(344,1217),...p(304,1158),...p(269,1119));
+   waterOutline.bezierCurveTo(...p(228,1079),...p(228,1039),...p(189,1012));
+   waterOutline.bezierCurveTo(...p(153,987),...p(127,963),...p(131,948));
+   waterOutline.bezierCurveTo(...p(218,935),...p(287,932),...p(362,913));
+   waterOutline.bezierCurveTo(...p(411,895),...p(424,843),...p(402,770));waterOutline.closePath();
+  }
+  mc.filter="blur(3px)";mc.fillStyle="#fff";mc.fill(waterOutline);mc.filter="none";
+  if(fullArtwork){
+   const fall=new Path2D();
+   fall.moveTo(...p(402,770));fall.bezierCurveTo(...p(441,767),...p(476,803),...p(495,850));
+   fall.bezierCurveTo(...p(512,887),...p(519,903),...p(541,927));
+   fall.quadraticCurveTo(...p(489,945),...p(441,926));
+   fall.bezierCurveTo(...p(429,897),...p(442,856),...p(425,817));
+   fall.closePath();sc.filter="blur(4px)";sc.fillStyle="#fff";sc.fill(fall);sc.filter="none";
+  }
   maskData=mc.getImageData(0,0,PW,PH).data;
  }else{
 waterOutline=new Path2D();
@@ -580,6 +607,7 @@ photo.onload=()=>{
   pc.putImageData(pixels,0,0);}
   bgc.filter="blur(12px)";bgc.drawImage(plate,-16,-16,332,432);bgc.filter="none";
   bgc.fillStyle="rgba(9,24,24,.34)";bgc.fillRect(0,0,300,400);
+  if(fullArtwork&&typeof studioGL==="function")liveWater=createLiveWater(photo,mask,sheetMask);
   photoReady=true;previewPending=true;if(!active)render();
  }catch{photoFailed=true;if(!active)render()}
 };
@@ -591,6 +619,114 @@ photo.onerror=()=>{
 // Use the approved mockup's clean scenery when supplied; never show an
 // empty canvas or break the existing artwork if that asset is missing.
 photo.src="frame-004-fullscreen.webp";
+
+/* Continuous image-based water optics: a live height field produces normals,
+   refraction, specular highlights and waves. Separate masks protect the banks. */
+function createLiveWater(source,waterMask,fallMask){
+ const vert=`
+ void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}
+ `;
+ const frag=`
+ uniform sampler2D sceneTex, waterTex, fallTex;
+ uniform vec2 res, origin, extent;
+ uniform float time, flow, pressure, release, motion;
+ uniform vec4 waves[8];
+ out vec4 outColor;
+ float sat(float x){return clamp(x,0.,1.);}
+ float hash(vec2 p){p=fract(p*vec2(.1031,.11369));p+=dot(p,p.yx+19.19);return fract((p.x+p.y)*p.x);}
+ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+ vec3 base(vec2 uv){return texture(sceneTex,clamp(uv,vec2(.001),vec2(.999))).rgb;}
+ void main(){
+  vec2 screen=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y);
+  vec2 uv=clamp((screen-origin)/extent,vec2(0.),vec2(1.));
+  vec3 original=base(uv);
+  float mask=texture(waterTex,uv).a;
+  if(mask<.005||motion<.5){outColor=vec4(original,1.);return;}
+  float sheet=texture(fallTex,uv).a;
+  float pool=mask*(1.-sheet);
+  float depth=sat((uv.y-.54)/.46);
+  vec2 p=vec2((uv.x-.52)*10./(.65+depth),log(1.+max(0.,uv.y-.52)*8.)*4.4);
+  float a=dot(p,vec2(4.4,6.1))-flow*3.4;
+  float b=dot(p,vec2(-7.3,4.1))-flow*2.7;
+  float c=dot(p,vec2(12.1,13.7))-flow*5.2+sin(p.x*3.5+time*.6);
+  float d=dot(p,vec2(-18.3,7.8))-flow*4.8;
+  vec2 slope=vec2(4.4,6.1)*cos(a)*.075+vec2(-7.3,4.1)*cos(b)*.045+
+             vec2(12.1,13.7)*cos(c)*.012+vec2(-18.3,7.8)*cos(d)*.008;
+  vec2 q=(uv-vec2(.53,.558))*vec2(1.,2.8);
+  float r=max(length(q),.001),k=75.*r-flow*10.;
+  float sourceWave=exp(-r*4.8)*smoothstep(.012,.06,r);
+  slope+=q/r*cos(k)*sourceWave*(.18+.32*release);
+  for(int j=0;j<8;j++){
+    vec4 wave=waves[j];if(wave.w<.5)continue;
+    vec2 delta=(uv-wave.xy)*vec2(1.,2.8);float dist=max(length(delta),.001);
+    float front=dist-wave.z*.17;
+    float envelope=exp(-front*front*800.)*exp(-wave.z*1.7);
+    slope+=delta/dist*cos(front*126.)*envelope*.85;
+  }
+  vec2 nrm=slope*(.0028+.0037*depth)*(1.+release*.65-pressure*.22);
+  vec2 displaced=uv+nrm*vec2(1.,.52);
+  float inside=texture(waterTex,displaced).a;
+  vec3 water=mix(original,base(displaced),inside);
+  vec3 normal=normalize(vec3(-slope.x*.40,-slope.y*.36,1.));
+  vec3 light=normalize(vec3(-.34,.42,1.));
+  float spec=pow(max(0.,dot(normal,light)),35.);
+  float fresnel=pow(1.-clamp(normal.z,.0,1.),2.);
+  float caustic=pow(1.-abs(sin(a+.52*sin(b))),12.)*pow(1.-abs(sin(b*.84+.30*sin(c))),5.);
+  float focus=caustic*(.025+.075*depth);
+  water*=.96+.07*sin(a)*sin(b)+focus;
+  water+=vec3(.95,.88,.62)*focus*.55+vec3(.78,.93,.97)*(spec*.064+fresnel*.14);
+  float fy=sat((uv.y-.46)/.10),speed=.55+fy*.80;
+  float streak=noise(vec2(uv.x*260.+sin(fy*7.)*1.4,uv.y*95.-flow*15.*speed));
+  float fine=noise(vec2(uv.x*470.,uv.y*170.-flow*29.));
+  float film=sin(uv.x*185.+sin(uv.y*45.-flow*5.)*1.7);
+  vec2 waterfallUV=uv+vec2(film*.0018,(streak-.5)*.014+sin(uv.y*86.-flow*13.)*.003);
+  vec3 cascade=mix(original,base(waterfallUV),texture(fallTex,waterfallUV).a*.87);
+  float shimmer=smoothstep(.57,.93,streak*.65+fine*.35);
+  cascade+=vec3(.64,.85,.98)*shimmer*(.10+.15*fy)*(1.+release*.45);
+  cascade*=.90+.17*streak-pressure*.13;
+  vec2 splash=(uv-vec2(.535,.558))/vec2(.113,.025);
+  float foam=exp(-dot(splash,splash)*1.8);
+  float bubbles=smoothstep(.63,.91,noise(uv*vec2(620.,950.)-vec2(flow*2.,flow*16.)));
+  water+=vec3(.72,.88,.91)*foam*bubbles*(.16+.30*release);
+  vec3 result=mix(original,water,pool);
+  result=mix(result,cascade,sheet*mask);
+  outColor=vec4(clamp(result,0.,1.),1.);
+ }
+ `;
+ return studioGL(({gl,surface,program,vao,texture,software})=>{
+  const shader=program(vert,frag),u=shader.u,quad=vao();
+  const sceneT=texture(0,source,false,false),waterT=texture(1,waterMask,false,false),fallT=texture(2,fallMask,false,false);
+  const recent=new Float32Array(32);
+  return {draw(w,h,ox,oy,dw,dh,t,clock,pulse,release,motion,ripples){
+   const quality=software?Math.min(1,Math.sqrt(1050000/(w*h))):1;
+   const rw=Math.max(1,Math.round(w*quality)),rh=Math.max(1,Math.round(h*quality));
+   if(surface.width!==rw||surface.height!==rh){surface.width=rw;surface.height=rh}
+   gl.viewport(0,0,rw,rh);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);
+   gl.useProgram(shader.p);gl.bindVertexArray(quad);
+   for(const [unit,tex] of [[0,sceneT],[1,waterT],[2,fallT]]){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);}
+   gl.uniform1i(u.sceneTex,0);gl.uniform1i(u.waterTex,1);gl.uniform1i(u.fallTex,2);
+   gl.uniform2f(u.res,rw,rh);gl.uniform2f(u.origin,ox*rw/w,oy*rh/h);gl.uniform2f(u.extent,dw*rw/w,dh*rh/h);
+   gl.uniform1f(u.time,t);gl.uniform1f(u.flow,clock);gl.uniform1f(u.pressure,pulse);gl.uniform1f(u.release,release);gl.uniform1f(u.motion,motion?1:0);
+   recent.fill(0);const tail=ripples.slice(-8);
+   for(let i=0;i<tail.length;i++){const r=tail[i];recent.set([(r.x-WX)/PW,r.y/PH,Math.max(0,t-r.time),1],i*4);}
+   gl.uniform4fv(u.waves,recent);gl.drawArrays(gl.TRIANGLES,0,3);return surface;
+  }};
+ },{depth:false});
+}
+const spraySeed=rng(404802),spray=Array.from({length:96},()=>[spraySeed(),spraySeed(),spraySeed(),spraySeed()]);
+function drawSpringSpray(t,release,pressure){
+ if(!fullArtwork||reduce.matches)return;
+ const x0=PW*.535,y0=PH*.558,energy=1+.8*release-.35*pressure;
+ for(const p of spray){
+  const life=.42+p[2]*.64,age=((flowClock*(.82+p[3]*.28)+p[0]*12)%life);
+  const u=age/life,dir=(p[1]-.5)*2,vx=dir*(14+p[2]*58)*energy,vy=-(20+p[3]*68)*energy;
+  const x=x0+(p[0]-.5)*43+vx*age,y=y0+vy*age+95*age*age;
+  if(y>y0+12)continue;
+  const opacity=Math.sin(Math.PI*u)*(.16+.48*p[3])*(.75+.25*energy),rad=.35+p[2]*1.3;
+  ctx.beginPath();ctx.ellipse(x,y,rad,rad*(1.15+Math.abs(vy+190*age)*.012),dir*.36,0,Math.PI*2);
+  ctx.fillStyle="rgba(226,249,249,"+clamp(opacity,0,.8)+")";ctx.fill();
+ }
+}
 function drawPhoto(w,h){
  const t=reduce.matches?0:s.t;
  const release=s.phase===4?Math.exp(-s.phaseTime*.85):0;
@@ -606,12 +742,14 @@ function drawPhoto(w,h){
   const k=Math.max(w/300,h/400);
   ctx.drawImage(backdrop,(w-300*k)/2,(h-400*k)/2,300*k,400*k);
  }
+ const gpu=liveWater?.draw(w,h,ox,oy,dw,dh,t,flowClock,pressure,release,!reduce.matches,gestureRipples);
+ if(gpu)ctx.drawImage(gpu,0,0,w,h);
  ctx.save();ctx.translate(ox,oy);ctx.scale(scale,scale);
  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
- ctx.drawImage(cinematic?photo:plate,0,0,PW,PH);
+ if(!gpu)ctx.drawImage(cinematic?photo:plate,0,0,PW,PH);
  // Masked displacement of real photographic water: the rock, plants and
  // protruding banks remain stationary. Each strip samples the original plate.
- if(!reduce.matches){
+ if(!gpu&&!reduce.matches){
   wc.clearRect(0,0,PW,PH);
   for(let y=463;y<PH;y+=8){
    const depth=clamp((y-463)/537,0,1),band=Math.min(10,PH-y);
@@ -626,8 +764,8 @@ function drawPhoto(w,h){
  ctx.save();ctx.clip(waterOutline);
  // Fine broken specular highlights travel out of the spring, conforming
  // to the photographed stream instead of drawing a synthetic waterfall.
- for(const p of glints){
-  const q=reduce.matches?p[1]:(p[1]+t*(.105+p[2]*.07)*velocity)%1;
+ if(!gpu)for(const p of glints){
+  const q=reduce.matches?p[1]:(p[1]+flowClock*(.105+p[2]*.07))%1;
   const y=505+q*505;
   const center=cinematic?PW*(.51+q*.13):315+q*39,spread=cinematic?PW*(.07+q*.32):44+q*275;
   const x=center+(p[0]-.5)*spread*2;
@@ -660,7 +798,7 @@ function drawPhoto(w,h){
  if(pressure>.05||release>.05){
   for(let i=0;i<4;i++){const q=(i/4+t*.38*velocity)%1,rad=12+q*63;ctx.beginPath();ctx.ellipse(cinematic?PW*.52:347,552+q*16,rad,rad*.25,0,.1,Math.PI-.1);ctx.strokeStyle="rgba(234,251,230,"+((1-q)*(.18*pressure+.26*release))+")";ctx.lineWidth=1.2;ctx.stroke()}
  }
- ctx.restore();ctx.restore();
+ ctx.restore();drawSpringSpray(t,release,pressure);ctx.restore();
  ctx.setTransform(1,0,0,1,0,0);
  if(dw<w){
   const k=Math.max(w/300,h/400),bx=(w-300*k)/2,by=(h-400*k)/2,edge=Math.min(dw*.17,130*scale);
@@ -680,6 +818,7 @@ function drawPhoto(w,h){
  if(!cinematic){ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
  if(fullArtwork){const shade=ctx.createLinearGradient(0,0,0,h);shade.addColorStop(0,"rgba(4,17,17,.24)");shade.addColorStop(.27,"rgba(4,17,17,.08)");shade.addColorStop(.40,"rgba(4,17,17,0)");shade.addColorStop(.73,"rgba(4,17,17,0)");shade.addColorStop(1,"rgba(4,17,17,.74)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);}
  canvas.dataset.renderer="photographic-water";
+ canvas.dataset.waterEngine=gpu?"webgl2-surface":"canvas-optical";
  canvas.dataset.artwork=fullArtwork?"fullscreen-cinematic":cinematic?"approved-cinematic":"archival-spring";
  canvas.dataset.fit="cover";
 }
@@ -772,6 +911,7 @@ function tick(now){
  while(acc>=STEP){
   if((pointer!==null||keyboardGesture)&&s.phase===2)gesture="stone";
   update(s,STEP,gesture);acc-=STEP;
+  if(!reduce.matches)flowClock+=STEP*(1+.55*(s.phase===4?Math.exp(-s.phaseTime*.85):0)-.25*s.pressure/.13);
   gestureRipples=gestureRipples.filter(r=>s.t-r.time<1.8);
   // Accessible single-activation equivalent of holding a poetic gesture.
   // Stop at the same model threshold as the original pointer interaction.
@@ -795,7 +935,7 @@ surface.addEventListener("pointerup",e=>{if(e.pointerId!==pointer)return;const s
 for(const event of ["pointercancel","lostpointercapture"])surface.addEventListener(event,e=>{if(e.pointerId===pointer)interrupt()});
 accessButton.addEventListener("click",()=>{if(!active||blocked)return;interrupt();if(s.phase<3){keyboardGesture=true;gesture=s.phase===2?"stone":"water"}});
 accessButton.addEventListener("blur",()=>{if(keyboardGesture)interrupt()});
-document.getElementById("living-reset").addEventListener("click",()=>{interrupt();s=createModel();gestureRipples=[];lastTouch=-1;acc=0;last=0;frameTime=0;previewPending=true;syncText();render();dispatch("replay")});
+document.getElementById("living-reset").addEventListener("click",()=>{interrupt();s=createModel();flowClock=0;gestureRipples=[];lastTouch=-1;acc=0;last=0;frameTime=0;previewPending=true;syncText();render();dispatch("replay")});
 // Local, quiet synthesized stream ambience. No recording or network resource.
 let audio=null,audioGain=null,soundOn=false,waterFilter=null;
 const AudioEngine=window.AudioContext||window.webkitAudioContext;
