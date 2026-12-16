@@ -1,5 +1,6 @@
 // A drypoint print built from families of displaced strokes.
-const night = matchMedia("(prefers-color-scheme: dark)");
+// Frame 001 retains the original daylight print palette regardless of OS theme.
+const night = matchMedia("not all");
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 function randomStream(seed) {
   return () =>
