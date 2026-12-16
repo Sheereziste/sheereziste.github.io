@@ -514,7 +514,7 @@ const photo=new Image(),plate=makeCanvas(1500,2000),pc=plate.getContext("2d");
 const backdrop=makeCanvas(300,400),bgc=backdrop.getContext("2d");
 const waterLayer=makeCanvas(PW,PH),wc=waterLayer.getContext("2d");
 const mask=makeCanvas(PW,PH),mc=mask.getContext("2d",{willReadFrequently:true});
-let waterOutline,maskData,liveWater=null;
+let waterOutline,maskData,liveWater=null,cpuWater=null;
 const sheetMask=makeCanvas(PW,PH),sc=sheetMask.getContext("2d");
 let flowClock=0;
 function configureWater(){
@@ -713,6 +713,48 @@ function createLiveWater(source,waterMask,fallMask){
   }};
  },{depth:false});
 }
+
+/* Same layered optics on devices where GPU rendering is unavailable.
+   Cache source pixels and mask weights once. Only liquid pixels are shaded,
+   at a bounded resolution and rate; the stationary photograph stays sharp. */
+function createCPUWater(source,waterMask,fallMask){
+ const w=336,h=Math.round(w*PH/PW),layer=makeCanvas(w,h),cx=layer.getContext("2d",{willReadFrequently:true});
+ cx.drawImage(source,0,0,w,h);const src=cx.getImageData(0,0,w,h).data;
+ cx.clearRect(0,0,w,h);cx.drawImage(waterMask,0,0,w,h);const wet=cx.getImageData(0,0,w,h).data;
+ cx.clearRect(0,0,w,h);cx.drawImage(fallMask,0,0,w,h);const falling=cx.getImageData(0,0,w,h).data;
+ const out=cx.createImageData(w,h),dst=out.data,sites=[];
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+  const i=(y*w+x)*4,weight=wet[i+3]/255;
+  if(weight<.02)continue;
+  const u=x/w,v=y/h,depth=clamp((v-.54)/.46,0,1),px=(u-.52)*10/(.65+depth),py=Math.log(1+Math.max(0,v-.52)*8)*4.4;
+  sites.push({i,x,y,weight,sheet:falling[i+3]/255,depth,a:4.4*px+6.1*py,b:-7.3*px+4.1*py,c:12.1*px+13.7*py});
+ }
+ let last=-Infinity;
+ return {draw(time,clock,pressure,release,reduced){
+  if(reduced)return null;
+  if(time<last)last=-Infinity;
+  if(time-last<1/28)return layer;
+  last=time;
+  for(const p of sites){
+   const a=p.a-clock*3.4,b=p.b-clock*2.7,c=p.c-clock*5.2;
+   let dx=.33*Math.cos(a)-.33*Math.cos(b)+.14*Math.cos(c);
+   let dy=.46*Math.cos(a)+.19*Math.cos(b)+.17*Math.cos(c);
+   const strength=(1+release*.65-pressure*.22),amp=(1.1+1.9*p.depth)*strength;
+   let sx=p.x+dx*amp,sy=p.y+dy*amp*.85;
+   if(p.sheet>.12){const f=Math.sin(p.x*1.1+Math.sin(p.y*.14-clock*5)*1.5);sx=p.x+f*.7;sy=p.y+Math.sin(p.y*.26-clock*15+p.x*.2)*4.1;}
+   sx=clamp(sx,0,w-2);sy=clamp(sy,0,h-2);
+   const ix=Math.floor(sx),iy=Math.floor(sy),fx=sx-ix,fy=sy-iy,j=(iy*w+ix)*4;
+   const safe=wet[j+3]/255;
+   const glow=p.sheet>.12?.05+.065*Math.sin(p.y*.43-clock*17+p.x*.51):.025*Math.cos(a)*Math.cos(b)+.055*Math.pow(Math.max(0,1-Math.abs(Math.sin(a+.5*Math.sin(b)))),10);
+   for(let k=0;k<3;k++){
+    const s0=mix(src[j+k],src[j+4+k],fx),s1=mix(src[j+w*4+k],src[j+w*4+4+k],fx);
+    dst[p.i+k]=clamp(mix(src[p.i+k],mix(s0,s1,fy),safe)*(1+glow)+Math.max(0,glow)*[90,105,112][k],0,255);
+   }
+   dst[p.i+3]=Math.round(255*p.weight);
+  }
+  cx.putImageData(out,0,0);return layer;
+ }};
+}
 const spraySeed=rng(404802),spray=Array.from({length:96},()=>[spraySeed(),spraySeed(),spraySeed(),spraySeed()]);
 function drawSpringSpray(t,release,pressure){
  if(!fullArtwork||reduce.matches)return;
@@ -749,7 +791,11 @@ function drawPhoto(w,h){
  if(!gpu)ctx.drawImage(cinematic?photo:plate,0,0,PW,PH);
  // Masked displacement of real photographic water: the rock, plants and
  // protruding banks remain stationary. Each strip samples the original plate.
- if(!gpu&&!reduce.matches){
+ if(!gpu&&fullArtwork&&!reduce.matches){
+  if(!cpuWater)cpuWater=createCPUWater(photo,mask,sheetMask);
+  const layer=cpuWater.draw(t,flowClock,pressure,release,reduce.matches);
+  if(layer)ctx.drawImage(layer,0,0,PW,PH);
+ }else if(!gpu&&!reduce.matches){
   wc.clearRect(0,0,PW,PH);
   for(let y=463;y<PH;y+=8){
    const depth=clamp((y-463)/537,0,1),band=Math.min(10,PH-y);
@@ -818,7 +864,7 @@ function drawPhoto(w,h){
  if(!cinematic){ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
  if(fullArtwork){const shade=ctx.createLinearGradient(0,0,0,h);shade.addColorStop(0,"rgba(4,17,17,.24)");shade.addColorStop(.27,"rgba(4,17,17,.08)");shade.addColorStop(.40,"rgba(4,17,17,0)");shade.addColorStop(.73,"rgba(4,17,17,0)");shade.addColorStop(1,"rgba(4,17,17,.74)");ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);}
  canvas.dataset.renderer="photographic-water";
- canvas.dataset.waterEngine=gpu?"webgl2-surface":"canvas-optical";
+ canvas.dataset.waterEngine=gpu?"webgl2-surface":fullArtwork?"canvas-surface":"canvas-optical";
  canvas.dataset.artwork=fullArtwork?"fullscreen-cinematic":cinematic?"approved-cinematic":"archival-spring";
  canvas.dataset.fit="cover";
 }
