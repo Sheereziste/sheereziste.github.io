@@ -31,6 +31,10 @@ const fs=require("node:fs");
       const engine=await page.locator("#ink").getAttribute("data-water-engine");
       assert(["webgl2-surface","canvas-surface"].includes(engine),"Live water engine must be active");
       assert.equal(await page.locator("#ink").getAttribute("data-cascade"),"advected-film");
+      assert.equal(await page.locator("#ink").getAttribute("data-guide-rings"),"off");
+      assert.equal(await page.locator("#ink").getAttribute("data-artwork-cleanup"),"local-reconstruction");
+      const hintBounds=await page.locator("#journey-hint").boundingBox();
+      assert(hintBounds&&hintBounds.width<=1.1&&hintBounds.height<=1.1,"No visible tapping instructions");
       assert(fs.existsSync("frame-004-flow-film.webp"),"The filmed water atlas must be bundled");
       await page.waitForFunction(()=>document.querySelector("#ink").dataset.flowFootage==="loaded",{},{timeout:20000});
       // Sample projected artwork coordinates, even if cover crops the image
