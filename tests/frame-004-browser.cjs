@@ -33,8 +33,8 @@ const fs=require("node:fs");
       // Compare real sampled pixels rather than just a renderer label.
       const sample=()=>page.evaluate(()=>{
         const a=document.querySelector("#ink"),cx=a.getContext("2d"),w=a.width,h=a.height;
-        function region(x,y,ww,hh){const d=cx.getImageData(Math.floor(x*w),Math.floor(y*h),Math.max(1,Math.floor(ww*w)),Math.max(1,Math.floor(hh*h))).data;return Array.from(d.filter((_,i)=>i%16===0));}
-        return {rock:region(.40,.32,.13,.025),water:region(.45,.55,.13,.12)};
+        function region(x,y,ww,hh){const tile=document.createElement("canvas");tile.width=32;tile.height=32;const out=tile.getContext("2d");out.drawImage(a,x*w,y*h,ww*w,hh*h,0,0,32,32);const d=out.getImageData(0,0,32,32).data;return Array.from(d.filter((_,i)=>i%4===0));}
+        return {rock:region(.73,.13,.13,.035),water:region(.46,.60,.13,.11)};
       });
       const first=await sample();await page.waitForTimeout(700);const second=await sample();
       const changed=(a,b)=>a.reduce((n,x,i)=>n+(Math.abs(x-b[i])>3?1:0),0)/a.length;
