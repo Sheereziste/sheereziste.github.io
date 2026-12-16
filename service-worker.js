@@ -1,7 +1,7 @@
 // Caches only the bundled public exhibition. A new copy waits for previous tabs to close.
 const scope = self.registration.scope;
 const prefix = "sheereziste:" + scope + ":";
-const cacheName = prefix + "10";
+const cacheName = prefix + "11";
 const files = [
   "index.html",
   "frame-001.html",
@@ -28,6 +28,7 @@ const files = [
   "spring-optics.js",
   "frame-004.css",
   "frame-004-thumb.webp",
+  "frame-004-spring.jpg",
   "frame-004.config.js",
   "frame-005.html",
   "autumn-botany.js",
