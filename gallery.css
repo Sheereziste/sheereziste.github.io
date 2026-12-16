@@ -330,3 +330,17 @@ body[data-artwork="slot-1"]{
  color-scheme:light;--bg:#f6f1e7;--ink:#172b32;--muted:#625e56;--accent:#ab3921;--line:#c8bfb0;--paper:#f6f1e7;
 }
 body[data-artwork="slot-1"] .brand-arc.brand-gold{stroke:#b78746}
+
+/* Frame 004 — visually cohesive exhibition chrome over the photographic scene. */
+body[data-artwork="slot-4"]{color-scheme:dark;--bg:#102321;--ink:#f5e7cc;--muted:#d0c8b7;--accent:#e6bb83;--line:#bca07c65;--paper:#132a29}
+body[data-artwork="slot-4"] :is(#brand,#collection-toggle,#language-toggle,.rights summary){
+ background:linear-gradient(145deg,#193633d9,#091c1be0);border:1px solid #d5bc8c65;color:#f5e7cc;
+ box-shadow:0 6px 26px #03121035,inset 0 1px 0 #f4d5a015;
+}
+body[data-artwork="slot-4"] #brand{border-radius:20px}
+body[data-artwork="slot-4"] .brand-arc.brand-gold{stroke:#d9b477}
+body[data-artwork="slot-4"] .reel-tail-stock{stroke:#99b9b5}
+body[data-artwork="slot-4"] .rights summary{padding:5px 10px;border-radius:20px;min-height:30px}
+body[data-artwork="slot-4"] #language-toggle:not([aria-expanded="true"]) svg{animation:none}
+body[data-artwork="slot-4"] :is(.about-paper,.rights-panel){background:#112825f2;border-radius:15px}
+body[data-artwork="slot-4"] :is(#brand,#collection-toggle,#language-toggle):focus-visible{outline:2px solid #ffdda6;outline-offset:3px}
