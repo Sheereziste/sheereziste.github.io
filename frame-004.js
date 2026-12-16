@@ -102,6 +102,7 @@ function syncText(){
   else{el.hidden=true;el.classList.remove("verse-arrives")}
  }
  hint.textContent=invitation[s.phase][lang==="fa"?1:0];
+ surface.dataset.journeyPhase=String(s.phase);
  soundButton.setAttribute("aria-label",lang==="fa"?"صدای چشمه":"Spring sound");
  soundButton.title=lang==="fa"?"صدای چشمه":"Spring sound";
  shown=s.revealed;shownPhase=s.phase;
@@ -536,7 +537,17 @@ photo.onload=()=>{
   pc.drawImage(photo,0,0,plate.width,plate.height);
   // Preserve the actual geological surface and natural colors; only subtle
   // color grading integrates this scene with the rest of the exhibition.
-  pc.fillStyle="rgba(20,40,39,.09)";pc.fillRect(0,0,plate.width,plate.height);
+  const pixels=pc.getImageData(0,0,plate.width,plate.height),d=pixels.data;
+  for(let i=0;i<d.length;i+=4){
+   const r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255,l=.2126*r+.7152*g+.0722*b;
+   const green=clamp((g-Math.max(r,b))*.95,0,.26),sat=.91-green*.55;
+   const tone=l<.5?l*.94+.018:.488+(l-.5)*.88;
+   const shadow=(1-l)**2,light=Math.max(0,l-.38);
+   d[i]=255*clamp(tone+(r-l)*sat+light*.055-shadow*.025,0,1);
+   d[i+1]=255*clamp(tone+(g-l)*sat+shadow*.025-green*.08,0,1);
+   d[i+2]=255*clamp(tone+(b-l)*sat+shadow*.048-light*.016,0,1);
+  }
+  pc.putImageData(pixels,0,0);
   bgc.filter="blur(12px)";bgc.drawImage(plate,-16,-16,332,432);bgc.filter="none";
   bgc.fillStyle="rgba(9,24,24,.34)";bgc.fillRect(0,0,300,400);
   photoReady=true;previewPending=true;if(!active)render();
@@ -548,9 +559,9 @@ function drawPhoto(w,h){
  const t=reduce.matches?0:s.t;
  const release=s.phase===4?Math.exp(-s.phaseTime*.85):0;
  const pressure=s.pressure/.13,velocity=1+release*.55-pressure*.25;
- const scale=Math.max(h/PH,Math.min(w,h*1.04)/PW);
+ const scale=Math.max(h/PH,Math.min(w,h*1.02)/PW);
  const dw=PW*scale,dh=PH*scale;
- const ox=dw>w?clamp(w/2-410*scale,w-dw,0):(w-dw)/2;
+ const ox=dw>w?clamp(w/2-374*scale,w-dw,0):(w-dw)/2;
  const oy=clamp(h/2-540*scale,h-dh,0);
  view={scale,x:ox-WX*scale,y:oy};
  ctx.setTransform(1,0,0,1,0,0);
@@ -567,13 +578,13 @@ function drawPhoto(w,h){
   wc.clearRect(0,0,PW,PH);
   for(let y=463;y<PH;y+=8){
    const depth=clamp((y-463)/537,0,1),band=Math.min(10,PH-y);
-   const shift=(.6+depth*2.7)*(Math.sin(y*.049+t*4.6*velocity)+.46*Math.sin(y*.12-t*3.1));
-   const rise=(.35+depth*1.8)*Math.sin(y*.07-t*6*velocity);
+   const shift=(.4+depth*1.8)*(Math.sin(y*.049+t*3.2*velocity)+.46*Math.sin(y*.12-t*2.1));
+   const rise=(.25+depth*1.15)*Math.sin(y*.07-t*4.2*velocity);
    const sy=clamp(y+rise,0,PH-band);
    wc.drawImage(plate,0,sy*2,1500,band*2,shift,y,PW,band);
   }
   wc.globalCompositeOperation="destination-in";wc.drawImage(mask,0,0);wc.globalCompositeOperation="source-over";
-  ctx.globalAlpha=.72;ctx.drawImage(waterLayer,0,0);ctx.globalAlpha=1;
+  ctx.globalAlpha=.85;ctx.drawImage(waterLayer,0,0);ctx.globalAlpha=1;
  }
  ctx.save();ctx.clip(waterOutline);
  // Fine broken specular highlights travel out of the spring, conforming
@@ -584,7 +595,7 @@ function drawPhoto(w,h){
   const center=315+q*39,spread=44+q*275;
   const x=center+(p[0]-.5)*spread*2;
   if(!waterAt(x,y))continue;
-  const length=3+p[3]*13+q*12,alpha=(.08+.16*p[2])*(.3+.7*Math.sin(q*Math.PI))*(.8+release*.2);
+  const length=2+p[3]*9+q*10,alpha=(.045+.11*p[2])*(.3+.7*Math.sin(q*Math.PI))*(.8+release*.2);
   ctx.beginPath();ctx.moveTo(x-length*.5,y);ctx.quadraticCurveTo(x,y-1.6-q*1.2,x+length*.5,y+.5);
   ctx.strokeStyle="rgba(239,249,230,"+alpha+")";ctx.lineWidth=.6+p[0]*.9;ctx.stroke();
  }
@@ -603,19 +614,32 @@ function drawPhoto(w,h){
  }
  // The invitation is a quiet capillary ripple at the water's source.
  if(s.phase===0&&!blocked){
-  const q=reduce.matches?.5:(t*.38)%1,rad=12+q*42;
-  ctx.beginPath();ctx.ellipse(340,545,rad,rad*.28,0,0,Math.PI*2);
-  ctx.strokeStyle="rgba(244,237,201,"+((1-q)*.58)+")";ctx.lineWidth=1.5;ctx.stroke();
+  for(let i=0;i<2;i++){
+   const q=reduce.matches?.35+i*.35:(t*.30+i*.5)%1,rad=12+q*54;
+   ctx.beginPath();ctx.ellipse(340,545,rad,rad*.28,0,0,Math.PI*2);
+   ctx.strokeStyle="rgba(247,220,166,"+((1-q)*.65)+")";ctx.lineWidth=1.4;ctx.stroke();
+  }
  }
  if(pressure>.05||release>.05){
   for(let i=0;i<4;i++){const q=(i/4+t*.38*velocity)%1,rad=12+q*63;ctx.beginPath();ctx.ellipse(347,552+q*16,rad,rad*.25,0,.1,Math.PI-.1);ctx.strokeStyle="rgba(234,251,230,"+((1-q)*(.18*pressure+.26*release))+")";ctx.lineWidth=1.2;ctx.stroke()}
  }
  ctx.restore();ctx.restore();
  ctx.setTransform(1,0,0,1,0,0);
+ if(dw<w){
+  const k=Math.max(w/300,h/400),bx=(w-300*k)/2,by=(h-400*k)/2,edge=Math.min(dw*.17,130*scale);
+  for(const side of [0,1]){
+   const x0=side?ox+dw-edge:ox;
+   for(let j=0;j<20;j++){
+    const u=j/20,xx=x0+j*edge/20;
+    ctx.save();ctx.beginPath();ctx.rect(xx,0,edge/20+1,h);ctx.clip();
+    ctx.globalAlpha=side?ease(u):ease(1-u);ctx.drawImage(backdrop,bx,by,300*k,400*k);ctx.restore();
+   }
+  }
+ }
  // Restrained optical vignette keeps the poetry and controls readable while
  // leaving the real spring scene, especially its central outlet, unmasked.
  let g=ctx.createLinearGradient(0,0,0,h);
- g.addColorStop(0,"rgba(9,23,22,.55)");g.addColorStop(.24,"rgba(9,23,22,.24)");g.addColorStop(.43,"rgba(9,23,22,0)");g.addColorStop(.75,"rgba(9,23,22,0)");g.addColorStop(1,"rgba(9,23,22,.69)");
+ g.addColorStop(0,"rgba(9,23,22,.82)");g.addColorStop(.16,"rgba(9,23,22,.60)");g.addColorStop(.32,"rgba(9,23,22,.22)");g.addColorStop(.43,"rgba(9,23,22,0)");g.addColorStop(.70,"rgba(9,23,22,0)");g.addColorStop(.88,"rgba(9,23,22,.55)");g.addColorStop(1,"rgba(9,23,22,.90)");
  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
  canvas.dataset.renderer="photographic-water";
 }
