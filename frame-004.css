@@ -1,10 +1,81 @@
-/* Frame 004: full-viewport spring; the camera protects the droplet field. */
+/* Frame 004 — cinematic exhibition treatment. All overrides are scoped
+   to this independent artwork; other Frames retain their own styling. */
+body[data-frame-id="4"]{
+ color-scheme:dark;--bg:#102321;--paper:#132a29;--ink:#f4ead7;
+ --muted:#d0c8b7;--accent:#e6bb83;--line:#ac967453;
+}
+body[data-frame-id="4"] #living-poem{
+ --bg:#102321;--paper:#132a29;--ink:#f4ead7;--muted:#d0c8b7;--accent:#e6bb83;
+ touch-action:none;
+}
 #living-poem .scene{min-width:0}
 #living-poem #ink{width:100%;height:100%;inset:0;pointer-events:none}
-#living-poem{touch-action:none}
 #living-poem .living-caption,#living-poem .living-actions{touch-action:manipulation}
 #emerging-poem[data-overflow="true"]{touch-action:pan-y pinch-zoom}
-
-/* Frame 004: keep the poetry readable against the shaded photograph. */
-body[data-frame-id="4"] #living-poem #poem-lines p{color:#fff7e6;text-shadow:0 1px 3px #081c22,0 0 7px #081c22}
-body[data-frame-id="4"] #living-poem .living-caption :is(strong,.invitation,button){color:#fff7e6;text-shadow:0 1px 3px #081c22,0 0 5px #081c22}
+body[data-frame-id="4"] #living-poem #emerging-poem{
+ inset-inline-start:50%;transform:translateX(-50%);top:clamp(108px,17dvh,176px);
+ width:min(88vw,700px);max-height:min(28dvh,calc(var(--caption-top,80dvh) - 25dvh));
+ text-align:center;padding:8px 14px;overflow:auto;
+}
+html[dir="rtl"] body[data-frame-id="4"] #living-poem #emerging-poem{transform:translateX(50%)}
+body[data-frame-id="4"] #living-poem #poem-lines,
+body[data-frame-id="4"] #living-poem #poem-lines[lang="en"]{
+ font:500 clamp(20px,2.7vw,34px)/1.46 var(--serif);text-align:center;
+}
+body[data-frame-id="4"] #living-poem #poem-lines[lang="fa"]{
+ font:400 clamp(18px,2.4vw,27px)/1.85 V,sans-serif;text-align:center;
+}
+body[data-frame-id="4"] #living-poem #poem-lines p{
+ color:#fff3dd;text-shadow:0 2px 6px #071412,0 0 16px #07141290;margin:0 0 .22em;
+ font-size:1em;font-weight:inherit;
+}
+body[data-frame-id="4"] #living-poem .poem-rule{
+ width:38px;height:1px;margin:0 auto 13px;background:#e6b77c;opacity:.95;
+}
+body[data-frame-id="4"] #living-poem.poem-complete .poem-rule{width:58px}
+body[data-frame-id="4"] #living-poem .living-caption{
+ width:min(88vw,560px);bottom:calc(40px + env(safe-area-inset-bottom,0px));
+ display:grid;grid-template-columns:1fr auto;gap:8px 14px;
+ padding:13px 15px 15px;border:1px solid #d5c09b2b;border-radius:20px;
+ background:linear-gradient(130deg,#142c2aaf,#0a1e1dc9);
+ box-shadow:0 10px 38px #03121035;
+ -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+}
+body[data-frame-id="4"] #living-poem .living-caption strong{
+ color:#e4c69d;font:500 12px/1.5 Arial,V,sans-serif;letter-spacing:.11em;text-shadow:none;
+}
+html[lang="fa"] body[data-frame-id="4"] #living-poem .living-caption strong{
+ font:400 13px/1.6 V,sans-serif;letter-spacing:normal;
+}
+body[data-frame-id="4"] #living-poem .living-caption .invitation{
+ color:#fff1db;font:500 20px/1.35 var(--serif);text-align:start;margin:0;text-shadow:0 1px 3px #081c22;
+}
+html[lang="fa"] body[data-frame-id="4"] #living-poem .living-caption .invitation{font:400 14px/1.7 V,sans-serif}
+body[data-frame-id="4"] #living-poem .living-caption .invitation:empty{display:none}
+body[data-frame-id="4"] #living-poem .living-actions{gap:7px}
+body[data-frame-id="4"] #living-poem .living-actions button{
+ color:#f5e7cc;min-height:44px;width:44px;height:44px;border-radius:50%;
+ border:1px solid #e5cda44d;background:#102725a0;box-shadow:none;
+}
+body[data-frame-id="4"] #living-poem .living-actions button:is(:hover,[aria-pressed="true"]){
+ color:#ffdda6;border-color:#e4bb77;background:#25403a;
+}
+body[data-frame-id="4"] #living-poem .living-actions svg{filter:none;stroke-width:1.55}
+body[data-frame-id="4"] #living-poem .living-actions button:focus-visible{outline:2px solid #ffdda6;outline-offset:3px}
+body[data-frame-id="4"] .studio-header .studio-back,
+body[data-frame-id="4"] .studio-language{color:#f5e7cc;background:#0d2523d9;border:1px solid #e5cda44d;border-radius:14px}
+@media(orientation:portrait){
+ body[data-frame-id="4"] #living-poem #emerging-poem{top:max(95px,15dvh);width:92vw;max-height:28dvh;padding:4px 8px}
+ body[data-frame-id="4"] #living-poem #poem-lines[lang="fa"]{font-size:clamp(16px,2.45dvh,22px);line-height:1.85}
+ body[data-frame-id="4"] #living-poem #poem-lines[lang="en"]{font-size:clamp(19px,2.7dvh,26px)}
+ body[data-frame-id="4"] #living-poem .living-caption{width:91vw;padding:9px 12px 11px;gap:5px 8px;bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-height:600px) and (orientation:landscape){
+ body[data-frame-id="4"] #living-poem #emerging-poem{top:72px;width:42vw;max-height:40dvh;inset-inline-start:3vw;transform:none;text-align:start}
+ html[dir="rtl"] body[data-frame-id="4"] #living-poem #emerging-poem{transform:none}
+ body[data-frame-id="4"] #living-poem #poem-lines[lang="fa"],body[data-frame-id="4"] #living-poem #poem-lines[lang="en"]{font-size:clamp(13px,3.8dvh,19px)}
+ body[data-frame-id="4"] #living-poem .living-caption{width:min(72vw,520px);padding:4px 10px;bottom:32px;gap:2px 10px}
+ body[data-frame-id="4"] #living-poem .living-caption .invitation{display:block;font-size:15px}
+ body[data-frame-id="4"] #living-poem .living-caption .invitation:empty{display:none}
+}
+@media(prefers-contrast:more){body[data-frame-id="4"] #living-poem .living-caption{background:#102321;border-color:#e4c69d}}
